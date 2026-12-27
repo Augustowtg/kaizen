@@ -99,10 +99,14 @@ export function Composer({ running, onSend, onCancel, onReset, canReset }: Props
         }}
       />
       <div className="composer-bar">
-        <select aria-label="Agente" value={agent?.id ?? ""} onChange={(e) => {
+        <select
+          aria-label="Agente"
+          value={agent?.id ?? ""}
+          onChange={(e) => {
             setTouched(true);
             pick(e.target.value);
-          }}>
+          }}
+        >
           {agents.map((a) => (
             <option key={a.id} value={a.id}>
               {a.label}
@@ -110,7 +114,10 @@ export function Composer({ running, onSend, onCancel, onReset, canReset }: Props
             </option>
           ))}
         </select>
-        <select aria-label="Modelo" className="composer-model" value={model}
+        <select
+          aria-label="Modelo"
+          className="composer-model"
+          value={model}
           onChange={(e) => {
             setTouched(true);
             setModel(e.target.value);

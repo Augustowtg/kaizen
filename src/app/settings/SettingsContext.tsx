@@ -24,7 +24,12 @@ interface Ctx {
   effortFor: (provider: string, model: string) => string | undefined;
 }
 
-const EMPTY: Settings = { defaultProvider: null, defaultModel: null, providers: {} };
+const EMPTY: Settings = {
+  defaultProvider: null,
+  defaultModel: null,
+  providers: {},
+  layout: { sidebarWidth: null, todoWidth: null },
+};
 const EMPTY_PROVIDER: ProviderSettings = { effort: {}, customModels: [] };
 
 const SettingsCtx = createContext<Ctx | null>(null);

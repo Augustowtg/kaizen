@@ -16,6 +16,16 @@ pub struct Settings {
     /// Modelo padrão desse provedor. Vazio = o padrão da própria CLI.
     pub default_model: Option<String>,
     pub providers: BTreeMap<String, ProviderSettings>,
+    /// Larguras dos painéis arrastáveis, em px.
+    pub layout: Layout,
+}
+
+/// `None` = usa o tamanho padrão da interface.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Layout {
+    pub sidebar_width: Option<u32>,
+    pub todo_width: Option<u32>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]

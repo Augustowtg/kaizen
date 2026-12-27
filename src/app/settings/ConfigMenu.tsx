@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { ChevronRight, Plus, RefreshCw, X } from "lucide-react";
 import { patchProvider, useSettings } from "./SettingsContext";
 import type { AgentInfo } from "../../cli/types";
 
-/** Menu flutuante de configurações: provedor/modelo padrão e esforço por modelo. */
+/** Configurações em modal no centro da tela: provedor/modelo padrão e esforço por modelo. */
 export function ConfigMenu({ onClose }: { onClose: () => void }) {
   const { settings, agents, update, models, loadModels } = useSettings();
   const [open, setOpen] = useState<string | null>(null);
@@ -18,16 +19,9 @@ export function ConfigMenu({ onClose }: { onClose: () => void }) {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    const onDown = (e: MouseEvent) => {
-      const target = e.target as HTMLElement;
-      if (!panel.current?.contains(target) && !target.closest("[data-config-trigger]")) onClose();
-    };
     window.addEventListener("keydown", onKey);
-    window.addEventListener("mousedown", onDown);
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      window.removeEventListener("mousedown", onDown);
-    };
+    panel.current?.focus();
+    return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
   const toggle = (id: string) => {
@@ -35,61 +29,69 @@ export function ConfigMenu({ onClose }: { onClose: () => void }) {
     loadModels(id);
   };
 
-  return (
-    <div className="config" ref={panel} role="dialog" aria-label="Configurações">
-      <header className="config-head">
-        <span>Configurações</span>
-        <button className="icon-btn" title="Fechar (Esc)" onClick={onClose}>
-          <X size={15} />
-        </button>
-      </header>
+  return createPortal(
+    <div
+      className="modal-backdrop"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div className="config" ref={panel} role="dialog" aria-modal="true" aria-label="Configurações" tabIndex={-1}>
+        <header className="config-head">
+          <span>Configurações</span>
+          <button className="icon-btn" title="Fechar (Esc)" onClick={onClose}>
+            <X size={15} />
+          </button>
+        </header>
 
-      <section className="config-section">
-        <h3>Padrão</h3>
-        <div className="config-default">
-          <label>
-            <span>Provedor</span>
-            <select
-              value={defaultProvider}
-              onChange={(e) => update((s) => ({ ...s, defaultProvider: e.target.value, defaultModel: null }))}
-            >
-              {agents.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.label}
-                  {a.installed ? "" : " (não instalado)"}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            <span>Modelo</span>
-            <select
-              value={settings.defaultModel ?? ""}
-              onChange={(e) => update((s) => ({ ...s, defaultProvider, defaultModel: e.target.value || null }))}
-            >
-              <option value="">padrão da CLI</option>
-              {settings.defaultModel && !defaultList.models.includes(settings.defaultModel) && (
-                <option value={settings.defaultModel}>{settings.defaultModel}</option>
-              )}
-              {defaultList.models.map((m) => (
-                <option key={m} value={m}>
-                  {m}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-      </section>
+        <section className="config-section">
+          <h3>Padrão</h3>
+          <div className="config-default">
+            <label>
+              <span>Provedor</span>
+              <select
+                value={defaultProvider}
+                onChange={(e) => update((s) => ({ ...s, defaultProvider: e.target.value, defaultModel: null }))}
+              >
+                {agents.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.label}
+                    {a.installed ? "" : " (não instalado)"}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              <span>Modelo</span>
+              <select
+                value={settings.defaultModel ?? ""}
+                onChange={(e) => update((s) => ({ ...s, defaultProvider, defaultModel: e.target.value || null }))}
+              >
+                <option value="">padrão da CLI</option>
+                {settings.defaultModel && !defaultList.models.includes(settings.defaultModel) && (
+                  <option value={settings.defaultModel}>{settings.defaultModel}</option>
+                )}
+                {defaultList.models.map((m) => (
+                  <option key={m} value={m}>
+                    {m}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+        </section>
 
-      <section className="config-section config-providers">
-        <h3>Provedores</h3>
-        <ul>
-          {agents.map((a) => (
-            <ProviderRow key={a.id} agent={a} expanded={open === a.id} onToggle={() => toggle(a.id)} />
-          ))}
-        </ul>
-      </section>
-    </div>
+        <section className="config-section config-providers">
+          <h3>Provedores</h3>
+          <ul>
+            {agents.map((a) => (
+              <ProviderRow key={a.id} agent={a} expanded={open === a.id} onToggle={() => toggle(a.id)} />
+            ))}
+          </ul>
+        </section>
+      </div>
+    </div>,
+    document.body,
   );
 }
 
@@ -170,7 +172,9 @@ function ProviderRow({ agent, expanded, onToggle }: { agent: AgentInfo; expanded
             </button>
           </div>
 
-          {list.status === "loading" && list.models.length === 0 && <p className="provider-note">Carregando modelos…</p>}
+          {list.status === "loading" && list.models.length === 0 && (
+            <p className="provider-note">Carregando modelos…</p>
+          )}
           {list.status === "error" && <p className="provider-note is-error">{list.error}</p>}
           {list.status === "ready" && list.models.length === 0 && (
             <p className="provider-note">A CLI não listou modelos. Adicione um abaixo.</p>

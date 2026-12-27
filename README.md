@@ -33,12 +33,15 @@ Um único arquivo SQLite:
 
 - **Navbar**: marca + workspace atual e o caminho dele.
 - **Sidebar**: lista de workspaces (abrir pasta, trocar, remover da lista) e, no rodapé, **Config**:
-  um menu flutuante com o provedor e o modelo padrão e, para cada provedor
+  abre um modal no centro da tela com o provedor e o modelo padrão e, para cada provedor
   (Claude Code, OpenCode, Antigravity), a lista de modelos com o esforço de cada um.
 - **Workspace → Sandbox** (primeira aba da mini-navbar):
   - esquerda: histórico do agente (mensagens, ferramentas usadas, resultados) e o input embaixo;
   - direita: to-do com **Active** (In progress / Done) e **Backlog** (todos os itens).
     Cada item tem nome, descrição, tag e data.
+
+Os painéis são arrastáveis: a sidebar e o to-do podem ser alargados pela borda, e o tamanho
+fica salvo. Regras completas da interface em [docs/interface.md](docs/interface.md).
 
 ## Arquitetura
 

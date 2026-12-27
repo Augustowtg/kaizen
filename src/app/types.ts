@@ -42,4 +42,11 @@ export interface Settings {
   defaultProvider: string | null;
   defaultModel: string | null;
   providers: Record<string, ProviderSettings>;
+  layout: Layout;
+}
+
+/** Larguras dos painéis arrastáveis, em px. `null` = padrão. */
+export interface Layout {
+  sidebarWidth: number | null;
+  todoWidth: number | null;
 }

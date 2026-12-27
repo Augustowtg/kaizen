@@ -6,14 +6,21 @@ import { Navbar } from "./app/layout/Navbar";
 import { Sidebar } from "./app/layout/Sidebar";
 import { WorkspaceView } from "./app/workspace/WorkspaceView";
 import type { Workspace } from "./app/types";
+import { usePanelWidth } from "./app/settings/usePanelWidth";
 import { onAgentStatus } from "./cli/api";
+import { Resizer } from "./shared/Resizer";
 import { errorText } from "./shared/format";
+
+const SIDEBAR = { initial: 232, min: 180, max: 480 };
+/** Espaço mínimo que sobra para o workspace ao alargar a sidebar. */
+const MAIN_MIN = 640;
 
 export default function App() {
   const [list, setList] = useState<Workspace[]>([]);
   const [activeId, setActiveId] = useState<number | null>(null);
   const [running, setRunning] = useState<Set<number>>(new Set());
   const [error, setError] = useState<string | null>(null);
+  const sidebar = usePanelWidth("sidebarWidth", SIDEBAR.initial);
 
   useEffect(() => {
     api
@@ -60,10 +67,10 @@ export default function App() {
   };
 
   const remove = async (w: Workspace) => {
-    const ok = await ask(
-      `Remover "${w.name}" do Terra? A pasta não é apagada, só o to-do e o histórico do agente.`,
-      { title: "Terra", kind: "warning" },
-    );
+    const ok = await ask(`Remover "${w.name}" do Terra? A pasta não é apagada, só o to-do e o histórico do agente.`, {
+      title: "Terra",
+      kind: "warning",
+    });
     if (!ok) return;
     try {
       await api.remove(w.id);
@@ -78,7 +85,7 @@ export default function App() {
   const active = list.find((w) => w.id === activeId) ?? null;
 
   return (
-    <div className="shell">
+    <div className="shell" style={{ "--sidebar-w": `${sidebar.width}px` } as React.CSSProperties}>
       <Navbar workspace={active} />
       <Sidebar
         workspaces={list}
@@ -87,6 +94,17 @@ export default function App() {
         onSelect={select}
         onOpenFolder={openFolder}
         onRemove={remove}
+      />
+      <Resizer
+        className="resizer-sidebar"
+        label="Largura da sidebar"
+        value={sidebar.width}
+        min={SIDEBAR.min}
+        max={() => Math.min(SIDEBAR.max, window.innerWidth - MAIN_MIN)}
+        direction={1}
+        onChange={sidebar.setLive}
+        onCommit={sidebar.commit}
+        onReset={sidebar.reset}
       />
       <main className="main">
         {error && <p className="inline-error banner">{error}</p>}

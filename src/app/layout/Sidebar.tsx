@@ -56,7 +56,6 @@ export function Sidebar({ workspaces, activeId, runningIds, onSelect, onOpenFold
       <div className="side-foot">
         <button
           className="side-config"
-          data-config-trigger
           aria-expanded={configOpen}
           onClick={() => setConfigOpen((v) => !v)}
         >
