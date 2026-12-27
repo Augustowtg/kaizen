@@ -1,3 +1,5 @@
+use std::path::Path;
+
 use serde_json::Value;
 
 use super::adapter::{CliAdapter, RunOptions};
@@ -23,18 +25,34 @@ impl CliAdapter for Claude {
         &["default", "acceptEdits", "plan", "bypassPermissions"]
     }
 
-    fn args(&self, opts: &RunOptions, resume: Option<&str>) -> Vec<String> {
+    fn default_permission_mode(&self) -> Option<&'static str> {
+        Some("acceptEdits")
+    }
+
+    fn efforts(&self) -> &'static [&'static str] {
+        &["low", "medium", "high", "xhigh", "max"]
+    }
+
+    /// Apelidos estáveis: sempre apontam para a versão mais recente de cada família.
+    fn models(&self, _binary: &Path) -> Result<Vec<String>, String> {
+        Ok(["fable", "opus", "sonnet", "haiku"].map(String::from).to_vec())
+    }
+
+    fn args(&self, opts: &RunOptions, resume: Option<&str>, _prompt: &str) -> Vec<String> {
         let mut a: Vec<String> = ["-p", "--output-format", "stream-json", "--verbose"]
             .map(String::from)
             .to_vec();
         if let Some(id) = resume {
             a.extend(["--resume".into(), id.into()]);
         }
-        if let Some(m) = opts.permission_mode.as_deref().filter(|m| !m.is_empty()) {
+        if let Some(m) = opts.permission_mode() {
             a.extend(["--permission-mode".into(), m.into()]);
         }
-        if let Some(m) = opts.model.as_deref().filter(|m| !m.is_empty()) {
+        if let Some(m) = opts.model() {
             a.extend(["--model".into(), m.into()]);
+        }
+        if let Some(e) = opts.effort() {
+            a.extend(["--effort".into(), e.into()]);
         }
         a
     }
@@ -48,7 +66,7 @@ impl CliAdapter for Claude {
             // Saída fora do protocolo: mostra como texto mesmo.
             return vec![AgentEvent::Text { text: line.to_string() }];
         };
-        parse(&v)
+        parse_stream_json(&v)
     }
 }
 
@@ -56,10 +74,11 @@ fn s(v: &Value, k: &str) -> Option<String> {
     v.get(k).and_then(Value::as_str).map(str::to_string)
 }
 
-fn parse(v: &Value) -> Vec<AgentEvent> {
+/// Protocolo `stream-json` do Claude Code (o agy usa o mesmo formato).
+pub(super) fn parse_stream_json(v: &Value) -> Vec<AgentEvent> {
     match v.get("type").and_then(Value::as_str) {
         Some("system") if v.get("subtype").and_then(Value::as_str) == Some("init") => {
-            match s(v, "session_id") {
+            match s(v, "session_id").or_else(|| s(v, "conversation_id")) {
                 Some(session_id) => vec![AgentEvent::Session { session_id, model: s(v, "model") }],
                 None => vec![],
             }

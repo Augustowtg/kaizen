@@ -4,7 +4,7 @@ use super::adapter::{self, AgentInfo, RunOptions};
 use super::history::{self, AgentMessage};
 use super::runner::{self, Runner};
 use crate::shared::db::Db;
-use crate::shared::error::AppResult;
+use crate::shared::error::{AppError, AppResult};
 
 #[tauri::command]
 pub fn agent_list() -> Vec<AgentInfo> {
@@ -44,4 +44,17 @@ pub fn agent_reset(db: State<Db>, runner: State<Runner>, workspace_id: i64) -> A
         return Err("pare o agente antes de limpar a conversa".into());
     }
     history::clear(&db.conn(), workspace_id)
+}
+
+/// Modelos que a CLI conhece. Algumas precisam ser consultadas (e podem demorar).
+#[tauri::command]
+pub async fn agent_models(agent: String) -> AppResult<Vec<String>> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let a = adapter::find(&agent).ok_or_else(|| AppError(format!("agente desconhecido: {agent}")))?;
+        let bin = which::which(a.binary())
+            .map_err(|_| AppError(format!("{} não encontrado no PATH", a.label())))?;
+        a.models(&bin).map_err(AppError)
+    })
+    .await
+    .map_err(|e| AppError(e.to_string()))?
 }

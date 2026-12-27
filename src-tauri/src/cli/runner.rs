@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Read, Write};
-use std::process::{Child, Command, Stdio};
+use std::process::{Child, Stdio};
 use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -10,6 +10,7 @@ use tauri::{AppHandle, Emitter, Manager};
 use super::adapter::{self, RunOptions};
 use super::event::AgentEvent;
 use super::history;
+use super::process;
 use crate::app::workspace;
 use crate::shared::db::Db;
 use crate::shared::error::{AppError, AppResult};
@@ -77,18 +78,12 @@ pub fn send(
     let run_id = new_run_id();
     emit(app, workspace_id, agent_id, &run_id, &AgentEvent::User { text: prompt.into() });
 
-    let mut cmd = Command::new(&binary);
-    cmd.args(adapter.args(&opts, resume.as_deref()))
+    let mut cmd = process::command(&binary);
+    cmd.args(adapter.args(&opts, resume.as_deref(), prompt))
         .current_dir(&ws.path)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-        cmd.creation_flags(CREATE_NO_WINDOW);
-    }
     let mut child = match cmd.spawn() {
         Ok(c) => c,
         Err(e) => {
@@ -98,8 +93,11 @@ pub fn send(
         }
     };
 
+    // Fechar o stdin logo avisa a CLI que não vem mais nada.
     if let Some(mut stdin) = child.stdin.take() {
-        stdin.write_all(prompt.as_bytes())?;
+        if adapter.prompt_on_stdin() {
+            stdin.write_all(prompt.as_bytes())?;
+        }
     }
     let stdout = child.stdout.take().expect("stdout piped");
     let stderr = child.stderr.take().expect("stderr piped");
@@ -117,9 +115,15 @@ pub fn send(
     let rid = run_id.clone();
     std::thread::spawn(move || {
         let adapter = adapter::find(&agent).expect("adapter");
+        let mut last_session: Option<String> = None;
         for line in BufReader::new(stdout).lines().map_while(Result::ok) {
             for ev in adapter.parse_line(&line) {
                 if let AgentEvent::Session { session_id, .. } = &ev {
+                    // Algumas CLIs repetem a sessão em todo evento.
+                    if last_session.as_deref() == Some(session_id) {
+                        continue;
+                    }
+                    last_session = Some(session_id.clone());
                     let db = app.state::<Db>();
                     let _ = history::save_session(&db.conn(), workspace_id, &agent, session_id);
                 }

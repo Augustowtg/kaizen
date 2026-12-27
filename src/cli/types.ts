@@ -4,6 +4,8 @@ export interface AgentInfo {
   installed: boolean;
   binaryPath: string | null;
   permissionModes: string[];
+  defaultPermissionMode: string | null;
+  efforts: string[];
 }
 
 export type AgentEvent =
@@ -29,4 +31,5 @@ export interface AgentMessage {
 export interface RunOptions {
   permissionMode?: string;
   model?: string;
+  effort?: string;
 }

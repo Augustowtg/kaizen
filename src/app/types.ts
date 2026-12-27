@@ -31,3 +31,15 @@ export interface NewTodo {
 }
 
 export type TodoPatch = Partial<Pick<Todo, "name" | "description" | "tag" | "status" | "date">>;
+
+export interface ProviderSettings {
+  /** modelo -> nível de esforço */
+  effort: Record<string, string>;
+  customModels: string[];
+}
+
+export interface Settings {
+  defaultProvider: string | null;
+  defaultModel: string | null;
+  providers: Record<string, ProviderSettings>;
+}

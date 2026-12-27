@@ -1,5 +1,6 @@
 use tauri::State;
 
+use super::settings::{self, Settings};
 use super::todo::{self, NewTodo, Todo, TodoPatch};
 use super::workspace::{self, Workspace};
 use crate::shared::db::Db;
@@ -53,4 +54,14 @@ pub fn todo_remove(db: State<Db>, id: i64) -> AppResult<()> {
 #[tauri::command]
 pub fn db_path(db: State<Db>) -> String {
     db.path().to_string_lossy().to_string()
+}
+
+#[tauri::command]
+pub fn settings_get(db: State<Db>) -> AppResult<Settings> {
+    settings::get(&db.conn())
+}
+
+#[tauri::command]
+pub fn settings_save(db: State<Db>, settings: Settings) -> AppResult<Settings> {
+    settings::save(&db.conn(), &settings)
 }

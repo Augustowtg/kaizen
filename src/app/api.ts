@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { NewTodo, Todo, TodoPatch, Workspace } from "./types";
+import type { NewTodo, Settings, Todo, TodoPatch, Workspace } from "./types";
 
 export const workspaces = {
   list: () => invoke<Workspace[]>("workspace_list"),
@@ -17,3 +17,8 @@ export const todos = {
 };
 
 export const dbPath = () => invoke<string>("db_path");
+
+export const settings = {
+  get: () => invoke<Settings>("settings_get"),
+  save: (value: Settings) => invoke<Settings>("settings_save", { settings: value }),
+};

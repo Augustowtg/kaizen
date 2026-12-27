@@ -1,4 +1,7 @@
-import { FolderOpen, FolderPlus, X } from "lucide-react";
+import { useState } from "react";
+import { FolderOpen, FolderPlus, Settings2, X } from "lucide-react";
+import { ConfigMenu } from "../settings/ConfigMenu";
+import { useSettings } from "../settings/SettingsContext";
 import type { Workspace } from "../types";
 
 interface Props {
@@ -11,9 +14,13 @@ interface Props {
 }
 
 export function Sidebar({ workspaces, activeId, runningIds, onSelect, onOpenFolder, onRemove }: Props) {
+  const [configOpen, setConfigOpen] = useState(false);
+  const { settings, agents } = useSettings();
+  const def = agents.find((a) => a.id === (settings.defaultProvider ?? agents[0]?.id));
+
   return (
     <nav className="sidebar">
-      <div className="side-section">
+      <div className="side-section side-scroll">
         <div className="side-head">
           <span>Workspaces</span>
           <button className="icon-btn" title="Abrir pasta" onClick={onOpenFolder}>
@@ -44,6 +51,25 @@ export function Sidebar({ workspaces, activeId, runningIds, onSelect, onOpenFold
             ))}
           </ul>
         )}
+      </div>
+
+      <div className="side-foot">
+        <button
+          className="side-config"
+          data-config-trigger
+          aria-expanded={configOpen}
+          onClick={() => setConfigOpen((v) => !v)}
+        >
+          <Settings2 size={15} />
+          <span>Config</span>
+          {def && (
+            <span className="side-config-default" title="Provedor e modelo padrão">
+              {def.label}
+              {settings.defaultModel ? ` · ${settings.defaultModel}` : ""}
+            </span>
+          )}
+        </button>
+        {configOpen && <ConfigMenu onClose={() => setConfigOpen(false)} />}
       </div>
     </nav>
   );

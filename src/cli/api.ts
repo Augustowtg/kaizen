@@ -10,6 +10,7 @@ export const agents = {
   running: (workspaceId: number) => invoke<boolean>("agent_running", { workspaceId }),
   history: (workspaceId: number) => invoke<AgentMessage[]>("agent_history", { workspaceId }),
   reset: (workspaceId: number) => invoke<void>("agent_reset", { workspaceId }),
+  models: (agent: string) => invoke<string[]>("agent_models", { agent }),
 };
 
 export const onAgentMessage = (cb: (m: AgentMessage) => void): Promise<UnlistenFn> =>

@@ -56,6 +56,13 @@ const MIGRATIONS: &[&str] = &[
         PRIMARY KEY (workspace_id, agent)
     );
     "#,
+    // 2 — configurações (chave → JSON)
+    r#"
+    CREATE TABLE settings (
+        key   TEXT PRIMARY KEY,
+        value TEXT NOT NULL
+    );
+    "#,
 ];
 
 impl Db {

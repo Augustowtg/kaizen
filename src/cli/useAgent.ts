@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { agents, onAgentMessage, onAgentStatus } from "./api";
-import type { AgentInfo, AgentMessage, RunOptions } from "./types";
+import type { AgentMessage, RunOptions } from "./types";
 import { errorText } from "../shared/format";
 
 /** Histórico + estado do agente de um workspace, sincronizado com os eventos do backend. */
@@ -84,12 +84,4 @@ export function useAgent(workspaceId: number) {
   }, [workspaceId]);
 
   return { messages, running, loading, error, send, cancel, reset };
-}
-
-export function useAgentList() {
-  const [list, setList] = useState<AgentInfo[]>([]);
-  useEffect(() => {
-    agents.list().then(setList).catch(() => setList([]));
-  }, []);
-  return list;
 }

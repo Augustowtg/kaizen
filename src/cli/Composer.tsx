@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowUp, RotateCcw, Square } from "lucide-react";
-import type { AgentInfo } from "./types";
+import { useSettings } from "../app/settings/SettingsContext";
+import type { RunOptions } from "./types";
 
 interface Props {
-  agents: AgentInfo[];
   running: boolean;
-  onSend: (agent: string, prompt: string, permissionMode: string) => Promise<void>;
+  onSend: (agent: string, prompt: string, options: RunOptions) => Promise<void>;
   onCancel: () => void;
   onReset: () => void;
   canReset: boolean;
@@ -14,21 +14,47 @@ interface Props {
 const MODE_LABEL: Record<string, string> = {
   default: "pedir permissão",
   acceptEdits: "aceitar edições",
+  "accept-edits": "aceitar edições",
   plan: "só planejar",
+  auto: "automático",
   bypassPermissions: "sem restrições",
 };
 
-/** Input do Sandbox: escreve, escolhe o agente e o modo, envia. */
-export function Composer({ agents, running, onSend, onCancel, onReset, canReset }: Props) {
+/** Input do Sandbox: escreve, escolhe agente, modelo e modo, envia. */
+export function Composer({ running, onSend, onCancel, onReset, canReset }: Props) {
+  const { settings, loaded, agents, models, loadModels, effortFor } = useSettings();
   const [text, setText] = useState("");
-  const [agentId, setAgentId] = useState("claude");
-  const [mode, setMode] = useState("acceptEdits");
+  const [agentId, setAgentId] = useState<string | null>(null);
+  const [model, setModel] = useState("");
+  const [mode, setMode] = useState("");
   const [sending, setSending] = useState(false);
+  /** Escolha manual no input: a partir daí ele não segue mais o padrão. */
+  const [touched, setTouched] = useState(false);
   const area = useRef<HTMLTextAreaElement>(null);
 
   const agent = agents.find((a) => a.id === agentId) ?? agents[0];
-  const modes = agent?.permissionModes ?? [];
+  const modelList = agent ? models(agent.id).models : [];
+  const effort = agent ? effortFor(agent.id, model) : undefined;
   const blocked = !agent || !agent.installed;
+
+  const pick = (id: string) => {
+    const a = agents.find((x) => x.id === id);
+    setAgentId(id);
+    setModel(id === settings.defaultProvider ? (settings.defaultModel ?? "") : "");
+    setMode(a?.defaultPermissionMode ?? a?.permissionModes[0] ?? "");
+  };
+
+  // Segue o provedor/modelo padrão até o usuário escolher outro aqui.
+  useEffect(() => {
+    if (touched || !loaded || agents.length === 0) return;
+    const id = agents.some((a) => a.id === settings.defaultProvider) ? settings.defaultProvider! : agents[0].id;
+    pick(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loaded, agents, touched, settings.defaultProvider, settings.defaultModel]);
+
+  useEffect(() => {
+    if (agent) loadModels(agent.id);
+  }, [agent, loadModels]);
 
   useEffect(() => {
     const el = area.current;
@@ -42,7 +68,11 @@ export function Composer({ agents, running, onSend, onCancel, onReset, canReset 
     if (!prompt || running || sending || blocked) return;
     setSending(true);
     try {
-      await onSend(agent.id, prompt, modes.includes(mode) ? mode : "");
+      await onSend(agent.id, prompt, {
+        permissionMode: agent.permissionModes.includes(mode) ? mode : undefined,
+        model: model || undefined,
+        effort,
+      });
       setText("");
     } catch {
       // o erro já aparece acima do input
@@ -69,7 +99,10 @@ export function Composer({ agents, running, onSend, onCancel, onReset, canReset 
         }}
       />
       <div className="composer-bar">
-        <select aria-label="Agente" value={agent?.id ?? ""} onChange={(e) => setAgentId(e.target.value)}>
+        <select aria-label="Agente" value={agent?.id ?? ""} onChange={(e) => {
+            setTouched(true);
+            pick(e.target.value);
+          }}>
           {agents.map((a) => (
             <option key={a.id} value={a.id}>
               {a.label}
@@ -77,9 +110,28 @@ export function Composer({ agents, running, onSend, onCancel, onReset, canReset 
             </option>
           ))}
         </select>
-        {modes.length > 0 && (
+        <select aria-label="Modelo" className="composer-model" value={model}
+          onChange={(e) => {
+            setTouched(true);
+            setModel(e.target.value);
+          }}
+        >
+          <option value="">modelo padrão da CLI</option>
+          {model && !modelList.includes(model) && <option value={model}>{model}</option>}
+          {modelList.map((m) => (
+            <option key={m} value={m}>
+              {m}
+            </option>
+          ))}
+        </select>
+        {effort && (
+          <span className="composer-effort" title="Esforço (muda em Config)">
+            {effort}
+          </span>
+        )}
+        {agent && agent.permissionModes.length > 0 && (
           <select aria-label="Modo de permissão" value={mode} onChange={(e) => setMode(e.target.value)}>
-            {modes.map((m) => (
+            {agent.permissionModes.map((m) => (
               <option key={m} value={m}>
                 {MODE_LABEL[m] ?? m}
               </option>

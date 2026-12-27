@@ -28,12 +28,15 @@ pub fn run() {
             app::commands::todo_update,
             app::commands::todo_remove,
             app::commands::db_path,
+            app::commands::settings_get,
+            app::commands::settings_save,
             cli::commands::agent_list,
             cli::commands::agent_send,
             cli::commands::agent_cancel,
             cli::commands::agent_running,
             cli::commands::agent_history,
             cli::commands::agent_reset,
+            cli::commands::agent_models,
         ])
         .run(tauri::generate_context!())
         .expect("erro ao iniciar o Terra");

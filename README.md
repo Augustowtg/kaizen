@@ -32,7 +32,9 @@ Um único arquivo SQLite:
 ## Telas
 
 - **Navbar**: marca + workspace atual e o caminho dele.
-- **Sidebar**: lista de workspaces (abrir pasta, trocar, remover da lista).
+- **Sidebar**: lista de workspaces (abrir pasta, trocar, remover da lista) e, no rodapé, **Config**:
+  um menu flutuante com o provedor e o modelo padrão e, para cada provedor
+  (Claude Code, OpenCode, Antigravity), a lista de modelos com o esforço de cada um.
 - **Workspace → Sandbox** (primeira aba da mini-navbar):
   - esquerda: histórico do agente (mensagens, ferramentas usadas, resultados) e o input embaixo;
   - direita: to-do com **Active** (In progress / Done) e **Backlog** (todos os itens).
@@ -52,6 +54,14 @@ O contexto `cli` usa adaptadores (`cli/adapter.rs`). Cada CLI implementa `CliAda
 quais argumentos usar e como converter cada linha da saída num `AgentEvent` comum
 (`text`, `tool_use`, `tool_result`, `result`…). O frontend só conhece `AgentEvent`,
 então uma CLI nova entra com um adaptador novo, sem mexer na interface.
+
+Provedores:
+
+| provedor | comando | modelos | esforço |
+|---|---|---|---|
+| Claude Code | `claude -p --output-format stream-json` | `fable`, `opus`, `sonnet`, `haiku` | `--effort` |
+| OpenCode | `opencode run --format json` | `opencode models` | variante: `provedor/modelo#nível` |
+| Antigravity | `agy --output-format stream-json -p=…` | `agy models` (precisa de login) | `--effort` |
 
 O adaptador do Claude Code roda `claude -p --output-format stream-json --verbose` na pasta
 do workspace, com o prompt pelo stdin, e continua a conversa com `--resume <sessão>`.
