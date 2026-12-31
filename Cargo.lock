@@ -3958,7 +3958,7 @@ dependencies = [
 
 [[package]]
 name = "terra"
-version = "0.0.1"
+version = "0.1.0"
 dependencies = [
  "rusqlite",
  "serde",
@@ -3977,7 +3977,7 @@ dependencies = [
 
 [[package]]
 name = "terra-agente"
-version = "0.0.1"
+version = "0.1.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -3985,11 +3985,11 @@ dependencies = [
 
 [[package]]
 name = "terra-api"
-version = "0.0.1"
+version = "0.1.0"
 
 [[package]]
 name = "terra-base"
-version = "0.0.1"
+version = "0.1.0"
 dependencies = [
  "rusqlite",
  "serde",
@@ -3998,7 +3998,7 @@ dependencies = [
 
 [[package]]
 name = "terra-cli"
-version = "0.0.1"
+version = "0.1.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -4009,7 +4009,7 @@ dependencies = [
 
 [[package]]
 name = "terra-engine"
-version = "0.0.1"
+version = "0.1.0"
 dependencies = [
  "ignore",
  "portable-pty",
