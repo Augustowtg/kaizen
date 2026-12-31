@@ -7,6 +7,9 @@ import { Sidebar } from "./app/layout/Sidebar";
 import { WorkspaceView } from "./app/workspace/WorkspaceView";
 import type { Workspace } from "./app/types";
 import { usePanelWidth } from "./app/settings/usePanelWidth";
+import { useSettings } from "./app/settings/SettingsContext";
+import { useCodeMode } from "./app/code/useCodeMode";
+import { disposeTerminal } from "./app/code/terminals";
 import { onAgentStatus } from "./cli/api";
 import { Resizer } from "./shared/Resizer";
 import { errorText } from "./shared/format";
@@ -18,9 +21,17 @@ const MAIN_MIN = 640;
 export default function App() {
   const [list, setList] = useState<Workspace[]>([]);
   const [activeId, setActiveId] = useState<number | null>(null);
+  /** Workspaces com algum agente trabalhando (conversa ou task). */
   const [running, setRunning] = useState<Set<number>>(new Set());
+  /** Workspaces com a conversa do Sandbox em andamento. */
+  const [chatting, setChatting] = useState<Set<number>>(new Set());
   const [error, setError] = useState<string | null>(null);
+  const code = useCodeMode(activeId);
   const sidebar = usePanelWidth("sidebarWidth", SIDEBAR.initial);
+  const { settings, update } = useSettings();
+  const collapsed = settings.layout?.sidebarCollapsed ?? false;
+  const toggleSidebar = () =>
+    update((s) => ({ ...s, layout: { ...s.layout, sidebarCollapsed: !(s.layout?.sidebarCollapsed ?? false) } }));
 
   useEffect(() => {
     api
@@ -33,14 +44,16 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    const off = onAgentStatus(({ workspaceId, running: on }) =>
-      setRunning((cur) => {
-        const next = new Set(cur);
-        if (on) next.add(workspaceId);
-        else next.delete(workspaceId);
-        return next;
-      }),
-    );
+    const mark = (id: number, on: boolean) => (cur: Set<number>) => {
+      const next = new Set(cur);
+      if (on) next.add(id);
+      else next.delete(id);
+      return next;
+    };
+    const off = onAgentStatus((s) => {
+      setRunning(mark(s.workspaceId, s.workspaceRunning));
+      if (s.taskKey === null) setChatting(mark(s.workspaceId, s.running));
+    });
     return () => {
       off.then((f) => f());
     };
@@ -52,28 +65,30 @@ export default function App() {
     setError(null);
     try {
       const path = await open({ directory: true, multiple: false, title: "Abrir pasta como workspace" });
-      if (typeof path !== "string") return;
+      if (typeof path !== "string" || !(await code.leave())) return;
       const w = await api.open(path);
       upsert(w);
       setActiveId(w.id);
     } catch (e) {
       setError(errorText(e));
     }
-  }, []);
+  }, [code.leave]);
 
-  const select = (id: number) => {
+  const select = async (id: number) => {
+    if (id !== activeId && !(await code.leave())) return;
     setActiveId(id);
     api.touch(id).catch(() => {});
   };
 
   const remove = async (w: Workspace) => {
-    const ok = await ask(`Remover "${w.name}" do Terra? A pasta não é apagada, só o to-do e o histórico do agente.`, {
+    const ok = await ask(`Remover "${w.name}" do Terra? A pasta não é apagada, só as tarefas e o histórico do agente.`, {
       title: "Terra",
       kind: "warning",
     });
-    if (!ok) return;
+    if (!ok || (w.id === activeId && !(await code.leave()))) return;
     try {
       await api.remove(w.id);
+      disposeTerminal(w.id);
       const rest = list.filter((x) => x.id !== w.id);
       setList(rest);
       if (activeId === w.id) setActiveId(rest[0]?.id ?? null);
@@ -85,7 +100,10 @@ export default function App() {
   const active = list.find((w) => w.id === activeId) ?? null;
 
   return (
-    <div className="shell" style={{ "--sidebar-w": `${sidebar.width}px` } as React.CSSProperties}>
+    <div
+      className={`shell${collapsed ? " is-side-collapsed" : ""}`}
+      style={{ "--sidebar-w": `${sidebar.width}px` } as React.CSSProperties}
+    >
       <Navbar workspace={active} />
       <Sidebar
         workspaces={list}
@@ -94,7 +112,11 @@ export default function App() {
         onSelect={select}
         onOpenFolder={openFolder}
         onRemove={remove}
+        collapsed={collapsed}
+        onToggleCollapsed={toggleSidebar}
+        code={code.on && active ? { workspace: active, file: code.file, onOpen: code.openFile } : null}
       />
+      {!collapsed && (
       <Resizer
         className="resizer-sidebar"
         label="Largura da sidebar"
@@ -106,14 +128,15 @@ export default function App() {
         onCommit={sidebar.commit}
         onReset={sidebar.reset}
       />
+      )}
       <main className="main">
         {error && <p className="inline-error banner">{error}</p>}
         {active ? (
-          <WorkspaceView workspace={active} />
+          <WorkspaceView workspace={active} chatting={chatting.has(active.id)} code={code} />
         ) : (
           <div className="blank">
             <h1>Nenhum workspace aberto</h1>
-            <p>Escolha uma pasta. O Terra roda os agentes dentro dela e guarda o to-do e o histórico.</p>
+            <p>Escolha uma pasta. O Terra roda os agentes dentro dela e guarda as tarefas e o histórico.</p>
             <button className="btn-primary" onClick={openFolder}>
               <FolderOpen size={15} /> Abrir pasta
             </button>

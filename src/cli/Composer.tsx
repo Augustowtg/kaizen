@@ -1,60 +1,44 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowUp, RotateCcw, Square } from "lucide-react";
-import { useSettings } from "../app/settings/SettingsContext";
 import type { RunOptions } from "./types";
+import { modeLabel } from "./permissions";
+import { useRunOptions } from "./useRunOptions";
 
 interface Props {
   running: boolean;
   onSend: (agent: string, prompt: string, options: RunOptions) => Promise<void>;
   onCancel: () => void;
-  onReset: () => void;
-  canReset: boolean;
+  /** Ausente = sem o botão Nova conversa. */
+  onReset?: () => void;
+  canReset?: boolean;
+  placeholder?: string;
+  /** Guarda o texto não enviado enquanto o input está fora da tela. */
+  draftKey?: string;
 }
 
-const MODE_LABEL: Record<string, string> = {
-  default: "pedir permissão",
-  acceptEdits: "aceitar edições",
-  "accept-edits": "aceitar edições",
-  plan: "só planejar",
-  auto: "automático",
-  bypassPermissions: "sem restrições",
-};
+/** Textos não enviados, por `draftKey`. */
+const drafts = new Map<string, string>();
 
-/** Input do Sandbox: escreve, escolhe agente, modelo e modo, envia. */
-export function Composer({ running, onSend, onCancel, onReset, canReset }: Props) {
-  const { settings, loaded, agents, models, loadModels, effortFor } = useSettings();
-  const [text, setText] = useState("");
-  const [agentId, setAgentId] = useState<string | null>(null);
-  const [model, setModel] = useState("");
-  const [mode, setMode] = useState("");
+/** Input do Sandbox e das tarefas: escreve e envia. Provedor, modelo e permissões vêm de Config. */
+export function Composer({
+  running,
+  onSend,
+  onCancel,
+  onReset,
+  canReset,
+  placeholder = "O que o agente deve fazer?",
+  draftKey,
+}: Props) {
+  const { agent, modelName, effort, mode, chosen, options, setMode } = useRunOptions();
+  const [text, setDraft] = useState(() => (draftKey && drafts.get(draftKey)) || "");
+  const setText = (value: string) => {
+    if (draftKey) drafts.set(draftKey, value);
+    setDraft(value);
+  };
   const [sending, setSending] = useState(false);
-  /** Escolha manual no input: a partir daí ele não segue mais o padrão. */
-  const [touched, setTouched] = useState(false);
   const area = useRef<HTMLTextAreaElement>(null);
 
-  const agent = agents.find((a) => a.id === agentId) ?? agents[0];
-  const modelList = agent ? models(agent.id).models : [];
-  const effort = agent ? effortFor(agent.id, model) : undefined;
   const blocked = !agent || !agent.installed;
-
-  const pick = (id: string) => {
-    const a = agents.find((x) => x.id === id);
-    setAgentId(id);
-    setModel(id === settings.defaultProvider ? (settings.defaultModel ?? "") : "");
-    setMode(a?.defaultPermissionMode ?? a?.permissionModes[0] ?? "");
-  };
-
-  // Segue o provedor/modelo padrão até o usuário escolher outro aqui.
-  useEffect(() => {
-    if (touched || !loaded || agents.length === 0) return;
-    const id = agents.some((a) => a.id === settings.defaultProvider) ? settings.defaultProvider! : agents[0].id;
-    pick(id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loaded, agents, touched, settings.defaultProvider, settings.defaultModel]);
-
-  useEffect(() => {
-    if (agent) loadModels(agent.id);
-  }, [agent, loadModels]);
 
   useEffect(() => {
     const el = area.current;
@@ -68,11 +52,7 @@ export function Composer({ running, onSend, onCancel, onReset, canReset }: Props
     if (!prompt || running || sending || blocked) return;
     setSending(true);
     try {
-      await onSend(agent.id, prompt, {
-        permissionMode: agent.permissionModes.includes(mode) ? mode : undefined,
-        model: model || undefined,
-        effort,
-      });
+      await onSend(agent.id, prompt, options());
       setText("");
     } catch {
       // o erro já aparece acima do input
@@ -88,7 +68,7 @@ export function Composer({ running, onSend, onCancel, onReset, canReset }: Props
         ref={area}
         rows={1}
         value={text}
-        placeholder={blocked ? `${agent?.label ?? "Agente"} não encontrado no PATH` : "O que o agente deve fazer?"}
+        placeholder={blocked ? `${agent?.label ?? "Agente"} não encontrado no PATH` : placeholder}
         disabled={blocked}
         onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => {
@@ -99,75 +79,60 @@ export function Composer({ running, onSend, onCancel, onReset, canReset }: Props
         }}
       />
       <div className="composer-bar">
-        <select
-          aria-label="Agente"
-          value={agent?.id ?? ""}
-          onChange={(e) => {
-            setTouched(true);
-            pick(e.target.value);
-          }}
-        >
-          {agents.map((a) => (
-            <option key={a.id} value={a.id}>
-              {a.label}
-              {a.installed ? "" : " (não instalado)"}
-            </option>
-          ))}
-        </select>
-        <select
-          aria-label="Modelo"
-          className="composer-model"
-          value={model}
-          onChange={(e) => {
-            setTouched(true);
-            setModel(e.target.value);
-          }}
-        >
-          <option value="">modelo padrão da CLI</option>
-          {model && !modelList.includes(model) && <option value={model}>{model}</option>}
-          {modelList.map((m) => (
-            <option key={m} value={m}>
-              {m}
-            </option>
-          ))}
-        </select>
-        {effort && (
-          <span className="composer-effort" title="Esforço (muda em Config)">
-            {effort}
+        {agent && (
+          <span className="composer-effort" title="Provedor, modelo e esforço (muda em Config)">
+            {agent.label}
+            {modelName ? ` · ${modelName}` : ""}
+            {effort ? ` · ${effort}` : ""}
           </span>
         )}
         {agent && agent.permissionModes.length > 0 && (
-          <select aria-label="Modo de permissão" value={mode} onChange={(e) => setMode(e.target.value)}>
+          <select
+            className="composer-mode"
+            aria-label="Modo de permissão"
+            title="Modo de permissão: o que o agente pode fazer sem perguntar"
+            value={chosen && agent.permissionModes.includes(chosen) ? chosen : ""}
+            onChange={(e) => setMode(e.target.value)}
+          >
+            <option value="">Padrão ({modeLabel(agent.defaultPermissionMode)})</option>
             {agent.permissionModes.map((m) => (
               <option key={m} value={m}>
-                {MODE_LABEL[m] ?? m}
+                {modeLabel(m)}
               </option>
             ))}
           </select>
         )}
-        <span className="grow" />
-        <button
-          className="icon-btn"
-          title="Nova conversa (limpa o histórico)"
-          disabled={running || !canReset}
-          onClick={onReset}
-        >
-          <RotateCcw size={15} />
-        </button>
-        {running ? (
-          <button className="send-btn is-stop" title="Parar" onClick={onCancel}>
-            <Square size={13} fill="currentColor" />
-          </button>
-        ) : (
-          <button
-            className="send-btn"
-            title="Enviar (Enter)"
-            disabled={!text.trim() || sending || blocked}
-            onClick={submit}
-          >
-            <ArrowUp size={16} />
-          </button>
+        {mode === "yolo" && (
+          <span className="composer-yolo" title="YoLo: executa sem pedir permissão e segue a opção recomendada">
+            YoLo
+          </span>
         )}
+        <div className="composer-actions">
+          {onReset && (
+            <button
+              className="icon-btn"
+              title="Nova conversa (limpa o histórico)"
+              disabled={running || !canReset}
+              onClick={onReset}
+            >
+              <RotateCcw size={15} />
+            </button>
+          )}
+          {running ? (
+            <button className="send-btn is-stop" title="Parar" onClick={onCancel}>
+              <Square size={13} fill="currentColor" />
+            </button>
+          ) : (
+            <button
+              className="send-btn"
+              title="Enviar (Enter)"
+              disabled={!text.trim() || sending || blocked}
+              onClick={submit}
+            >
+              <ArrowUp size={16} />
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );

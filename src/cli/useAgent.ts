@@ -1,10 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
 import { agents, onAgentMessage, onAgentStatus } from "./api";
 import type { AgentMessage, RunOptions } from "./types";
+import { taskExecutor } from "../engine/api";
 import { errorText } from "../shared/format";
 
-/** Histórico + estado do agente de um workspace, sincronizado com os eventos do backend. */
-export function useAgent(workspaceId: number) {
+/**
+ * Histórico + estado do agente de um workspace, sincronizado com os eventos do backend.
+ * `task`: chave da tarefa do executor; `null` = a conversa do Sandbox.
+ */
+export function useAgent(workspaceId: number, task: string | null = null) {
   const [messages, setMessages] = useState<AgentMessage[]>([]);
   const [running, setRunning] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -27,10 +31,10 @@ export function useAgent(workspaceId: number) {
     (async () => {
       // Escuta antes de carregar, para não perder eventos no meio do caminho.
       const offMsg = await onAgentMessage((m) => {
-        if (m.workspaceId === workspaceId) merge([m]);
+        if (m.workspaceId === workspaceId && m.taskKey === task) merge([m]);
       });
       const offStatus = await onAgentStatus((s) => {
-        if (s.workspaceId === workspaceId) setRunning(s.running);
+        if (s.workspaceId === workspaceId && s.taskKey === task) setRunning(s.running);
       });
       if (!alive) {
         offMsg();
@@ -40,8 +44,8 @@ export function useAgent(workspaceId: number) {
       unlisten.push(offMsg, offStatus);
       try {
         const [history, isRunning] = await Promise.all([
-          agents.history(workspaceId),
-          agents.running(workspaceId),
+          agents.history(workspaceId, task),
+          agents.running(workspaceId, task),
         ]);
         if (!alive) return;
         merge(history);
@@ -57,22 +61,51 @@ export function useAgent(workspaceId: number) {
       alive = false;
       unlisten.forEach((f) => f());
     };
-  }, [workspaceId]);
+  }, [workspaceId, task]);
 
   const send = useCallback(
     async (agent: string, prompt: string, options: RunOptions) => {
       setError(null);
       try {
-        await agents.send(workspaceId, agent, prompt, options);
+        await agents.send(workspaceId, task, agent, prompt, options);
       } catch (e) {
         setError(errorText(e));
         throw e;
       }
     },
+    [workspaceId, task],
+  );
+
+  /** Começa uma tarefa do to-do na conversa do Sandbox. */
+  const startTask = useCallback(
+    async (todoId: number, agent: string, options: RunOptions) => {
+      setError(null);
+      try {
+        await taskExecutor.startInSandbox(workspaceId, todoId, agent, options);
+      } catch (e) {
+        setError(errorText(e));
+      }
+    },
     [workspaceId],
   );
 
-  const cancel = useCallback(() => agents.cancel(workspaceId).catch((e) => setError(errorText(e))), [workspaceId]);
+  /** Continua na conversa do Sandbox uma tarefa que outro agente está fazendo. */
+  const takeOver = useCallback(
+    async (todoId: number, agent: string, options: RunOptions) => {
+      setError(null);
+      try {
+        await taskExecutor.takeOver(workspaceId, todoId, agent, options);
+      } catch (e) {
+        setError(errorText(e));
+      }
+    },
+    [workspaceId],
+  );
+
+  const cancel = useCallback(
+    () => agents.cancel(workspaceId, task).catch((e) => setError(errorText(e))),
+    [workspaceId, task],
+  );
 
   const reset = useCallback(async () => {
     try {
@@ -83,5 +116,5 @@ export function useAgent(workspaceId: number) {
     }
   }, [workspaceId]);
 
-  return { messages, running, loading, error, send, cancel, reset };
+  return { messages, running, loading, error, send, startTask, takeOver, cancel, reset };
 }

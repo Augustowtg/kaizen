@@ -1,13 +1,14 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { settings as api } from "../api";
 import { agents as agentApi } from "../../cli/api";
-import type { AgentInfo } from "../../cli/types";
+import { bareModel, modelInfo } from "../../cli/models";
+import type { AgentInfo, Model } from "../../cli/types";
 import type { ProviderSettings, Settings } from "../types";
 import { errorText } from "../../shared/format";
 
 export interface ModelList {
   status: "loading" | "ready" | "error";
-  models: string[];
+  models: Model[];
   error?: string;
 }
 
@@ -21,7 +22,10 @@ interface Ctx {
   /** Modelos da CLI + os adicionados à mão. */
   models: (id: string) => ModelList;
   loadModels: (id: string, force?: boolean) => void;
+  /** Esforço salvo, se o modelo ainda aceitar. */
   effortFor: (provider: string, model: string) => string | undefined;
+  /** Nome de exibição, com a versão que a CLI informou. Vazio quando não há modelo. */
+  modelLabel: (provider: string, model: string | null | undefined) => string;
 }
 
 const EMPTY: Settings = {
@@ -73,25 +77,47 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
     agentApi
       .models(id)
       .then((models) => setFetched((cur) => ({ ...cur, [id]: { status: "ready", models } })))
-      .catch((e) => setFetched((cur) => ({ ...cur, [id]: { status: "error", models: [], error: errorText(e) } })));
+      .catch((e) => {
+        // Falhou: a próxima abertura do provedor ou do select tenta de novo.
+        requested.current.delete(id);
+        // A lista que já tinha carregado continua valendo.
+        setFetched((cur) => ({ ...cur, [id]: { status: "error", models: cur[id]?.models ?? [], error: errorText(e) } }));
+      });
   }, []);
 
   const models = useCallback(
     (id: string): ModelList => {
       const base = fetched[id] ?? { status: "loading" as const, models: [] };
       const custom = settings.providers[id]?.customModels ?? [];
-      return { ...base, models: [...new Set([...base.models, ...custom])] };
+      const listed = new Set(base.models.map((m) => m.id));
+      return { ...base, models: [...base.models, ...custom.filter((m) => !listed.has(m)).map(bareModel)] };
     },
     [fetched, settings],
   );
 
   const effortFor = useCallback(
-    (p: string, model: string) => (model ? settings.providers[p]?.effort[model] : undefined) || undefined,
-    [settings],
+    (p: string, model: string) => {
+      const effort = (model && settings.providers[p]?.effort[model]) || undefined;
+      const accepted = fetched[p]?.models.find((m) => m.id === model)?.efforts;
+      return effort && accepted && !accepted.includes(effort) ? undefined : effort;
+    },
+    [fetched, settings],
   );
 
+  const modelLabel = useCallback(
+    (p: string, model: string | null | undefined) =>
+      model ? modelInfo(p, fetched[p]?.models.find((m) => m.id === model) ?? bareModel(model)).label : "",
+    [fetched],
+  );
+
+  // O input e a sidebar mostram a versão do modelo padrão: ela vem da lista da CLI.
+  const { defaultProvider, defaultModel } = settings;
+  useEffect(() => {
+    if (defaultProvider && defaultModel) loadModels(defaultProvider);
+  }, [defaultProvider, defaultModel, loadModels]);
+
   return (
-    <SettingsCtx.Provider value={{ settings, loaded, agents, update, provider, models, loadModels, effortFor }}>
+    <SettingsCtx.Provider value={{ settings, loaded, agents, update, provider, models, loadModels, effortFor, modelLabel }}>
       {children}
     </SettingsCtx.Provider>
   );

@@ -1,25 +1,41 @@
 import { useCallback, useEffect, useState } from "react";
-import { todos as api } from "../api";
-import type { NewTodo, Todo, TodoPatch } from "../types";
+import { onTodosChanged, sessions, todos as api } from "../api";
+import type { NewTodo, Session, Todo, TodoPatch } from "../types";
 import { errorText } from "../../shared/format";
 
+/** Tarefas do workspace e a sessão aberta. Recarrega quando o agente mexe nelas. */
 export function useTodos(workspaceId: number) {
   const [items, setItems] = useState<Todo[]>([]);
+  const [session, setSession] = useState<Session | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  const reload = useCallback(async () => {
+    const [list, s] = await Promise.all([api.list(workspaceId), sessions.current(workspaceId)]);
+    return { list, s };
+  }, [workspaceId]);
 
   useEffect(() => {
     let alive = true;
+    let off: (() => void) | undefined;
     setItems([]);
-    api
-      .list(workspaceId)
-      .then((list) => alive && setItems(list))
-      .catch((e) => alive && setError(errorText(e)));
+    setSession(null);
+    const load = () =>
+      reload()
+        .then(({ list, s }) => {
+          if (!alive) return;
+          setItems(list);
+          setSession(s);
+        })
+        .catch((e) => alive && setError(errorText(e)));
+    onTodosChanged((id) => id === workspaceId && load()).then((f) => (alive ? (off = f) : f()));
+    load();
     return () => {
       alive = false;
+      off?.();
     };
-  }, [workspaceId]);
+  }, [workspaceId, reload]);
 
-  const run = useCallback(async <T,>(p: Promise<T>) => {
+  const run = useCallback(async <T>(p: Promise<T>) => {
     setError(null);
     try {
       return await p;
@@ -53,5 +69,5 @@ export function useTodos(workspaceId: number) {
     [run],
   );
 
-  return { items, error, create, update, remove };
+  return { items, session, error, create, update, remove };
 }
