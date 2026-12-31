@@ -1,8 +1,10 @@
 use tauri::{AppHandle, Emitter, Manager, State};
 
-use terra_cli::adapter::{self, AgentInfo, Model, RunOptions};
+use terra_cli::adapter::{AgentInfo, Model, RunOptions};
 use terra_engine::history::{self, AgentMessage};
 use terra_cli::models;
+use terra_cli::providers_facade;
+use terra_cli::usage_facade;
 use terra_engine::runner::{self, Runner};
 use terra_engine::usage::{SavedQuota, Store, Summary, Window};
 use terra_base::db::Db;
@@ -10,7 +12,7 @@ use terra_base::error::{AppError, AppResult};
 
 #[tauri::command]
 pub fn agent_list() -> Vec<AgentInfo> {
-    adapter::all().iter().map(|a| adapter::info(a.as_ref())).collect()
+    providers_facade::list()
 }
 
 #[tauri::command]
@@ -73,10 +75,7 @@ pub fn agent_reset(app: AppHandle, db: State<Db>, runner: State<Runner>, workspa
 #[tauri::command]
 pub async fn usage_quota(app: AppHandle, agent: String) -> AppResult<Vec<Window>> {
     tauri::async_runtime::spawn_blocking(move || {
-        let a = adapter::find(&agent).ok_or_else(|| AppError(format!("agente desconhecido: {agent}")))?;
-        let bin = which::which(a.binary())
-            .map_err(|_| AppError(format!("{} não encontrado no PATH", a.label())))?;
-        let windows = a.quota(&bin).map_err(AppError)?;
+        let windows = usage_facade::quota(&agent).map_err(AppError)?;
         if let Err(e) = app.state::<Store>().save_quota(&agent, &windows) {
             eprintln!("terra: falha ao guardar a cota: {}", e.0);
         }

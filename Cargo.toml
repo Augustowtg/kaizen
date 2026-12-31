@@ -5,6 +5,7 @@ members = [
     "crates/agente",
     "crates/engine",
     "crates/api",
+    "crates/kaizen",
     "src-tauri",
 ]
 resolver = "2"

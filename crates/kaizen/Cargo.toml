@@ -1,0 +1,15 @@
+[package]
+name = "kaizen"
+version = "0.1.0"
+edition = "2024"
+
+[lib]
+name = "kaizen"
+path = "src/lib.rs"
+
+[[bin]]
+name = "kaizen"
+path = "src/main.rs"
+
+[dependencies]
+terra-cli = { path = "../cli" }
