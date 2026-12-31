@@ -2670,3 +2670,54 @@ body.is-resizing-row {
 .terminal .xterm-viewport {
   background-color: var(--bg) !important;
 }
+
+/* ---------- atualização do app ---------- */
+.side-update {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  margin-bottom: 4px;
+  padding: 6px 8px;
+  border-radius: var(--radius);
+  color: var(--accent);
+  font-weight: 600;
+  text-align: left;
+}
+.side-update:hover {
+  background: var(--hover);
+}
+.side-update-icon {
+  color: var(--accent);
+}
+.config.update {
+  width: min(560px, 100%);
+  height: auto;
+}
+.update-notes {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 12px 14px;
+}
+.update-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 8px 14px;
+  border-top: 1px solid var(--line);
+}
+.update-foot .inline-error {
+  flex-basis: 100%;
+  margin: 0;
+}
+.update-hint {
+  margin-right: auto;
+  font-size: 11px;
+  color: var(--faint);
+}
+.update-foot .btn-primary:disabled {
+  opacity: 0.6;
+}

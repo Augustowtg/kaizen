@@ -9,4 +9,5 @@ pub mod settings;
 pub mod skills;
 pub mod terminal;
 pub mod todo;
+pub mod update;
 pub mod workspace;

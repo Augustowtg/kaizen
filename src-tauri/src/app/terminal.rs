@@ -138,6 +138,12 @@ impl Terminals {
         }
     }
 
+    /// Quantos terminais têm um programa rodando, em todos os workspaces.
+    pub fn busy_count(&self) -> usize {
+        let ids: Vec<i64> = lock(&self.state).sessions.keys().copied().collect();
+        ids.into_iter().filter(|id| self.busy(*id)).count()
+    }
+
     /// Digita `command` no terminal, voltando antes para `dir` (o usuário pode ter saído dela).
     pub fn run(&self, workspace_id: i64, dir: &Path, command: &str) -> AppResult<()> {
         if !lock(&self.state).sessions.contains_key(&workspace_id) {

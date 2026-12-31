@@ -105,6 +105,11 @@ impl Runner {
         self.lock().values().any(|r| r.workspace_id == workspace_id)
     }
 
+    /// Execuções de agente em andamento, em todos os workspaces.
+    pub fn count(&self) -> usize {
+        self.lock().len()
+    }
+
     /// Tarefas registradas pelas execuções que ainda estão rodando no workspace.
     pub fn registered(&self, workspace_id: i64) -> Vec<String> {
         let running = self.lock();

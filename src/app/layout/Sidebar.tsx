@@ -2,6 +2,7 @@ import { useState } from "react";
 import { FolderOpen, FolderPlus, PanelLeftClose, PanelLeftOpen, Settings2, X } from "lucide-react";
 import { ConfigMenu, type Section } from "../settings/ConfigMenu";
 import { SidebarUsage } from "../usage/SidebarUsage";
+import { UpdateNotice } from "../update/UpdateNotice";
 import { useSettings } from "../settings/SettingsContext";
 import { FileTree } from "../code/FileTree";
 import type { Workspace } from "../types";
@@ -40,6 +41,8 @@ export function Sidebar({
   const config = section && <ConfigMenu initial={section} workspace={current} onClose={() => setSection(null)} />;
   const usage = def && <SidebarUsage agent={def} workspaceId={activeId} collapsed={collapsed} onOpen={() => setSection("usage")} />;
 
+  const update = <UpdateNotice key="update" collapsed={collapsed} />;
+
   if (collapsed) {
     return (
       <nav className="sidebar is-collapsed">
@@ -70,6 +73,7 @@ ${w.path}`}
           ))}
         </div>
         <div className="side-foot side-rail-foot">
+          {update}
           {usage}
           <button className="icon-btn" title="Config" aria-expanded={configOpen} onClick={toggleConfig}>
             <Settings2 size={15} />
@@ -135,6 +139,7 @@ ${w.path}`}
       )}
 
       <div className="side-foot">
+        {update}
         {usage}
         <button
           className="side-config"

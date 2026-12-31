@@ -21,6 +21,7 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
             let app_data = app.path().app_data_dir()?;
             let path = db::resolve_path(app_data.clone());
@@ -57,6 +58,7 @@ pub fn run() {
             app::commands::todo_update,
             app::commands::todo_remove,
             app::commands::db_path,
+            app::update::update_blockers,
             app::commands::session_current,
             app::commands::settings_get,
             app::commands::settings_save,

@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Terra",
-  "version": "0.1.0",
+  "version": "0.0.1",
   "identifier": "com.terra.app",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -21,6 +21,13 @@
     ],
     "security": {
       "csp": null
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEQ4RjY3NUEzMEQ1RkQxNzEKUldSeDBWOE5vM1gyMksxUitRaVE4STNORWZSVGF0YlpkaktOcVhqOSt3YzdrSmd2MmZlV3gwVWkK",
+      "endpoints": ["https://github.com/Augustowtg/terra-ide/releases/latest/download/latest.json"],
+      "windows": { "installMode": "passive" }
     }
   },
   "bundle": {

@@ -6,6 +6,29 @@ mostra o que ele está fazendo e guarda um to-do do projeto.
 
 Windows primeiro; Linux e macOS depois (o stack já é multiplataforma).
 
+## Instalando (Windows)
+
+No PowerShell:
+
+```powershell
+irm https://raw.githubusercontent.com/Augustowtg/terra-ide/main/install.ps1 | iex
+```
+
+O [install.ps1](install.ps1) baixa o instalador da última release, confere o tamanho e o SHA-256 informados pelo
+GitHub e instala só para o seu usuário. Feche o Terra (e qualquer `terra.exe`) antes: o instalador encerraria o
+processo, e por isso o script para sem instalar. Rodar de novo atualiza; os dados em `%APPDATA%` ficam.
+
+O instalador não é assinado com certificado do Windows. Baixado à mão pela
+[página de releases](https://github.com/Augustowtg/terra-ide/releases), o SmartScreen pode avisar antes de abrir.
+
+## Atualizando pelo app
+
+O Terra instalado procura versão nova ao abrir e depois a cada hora. Quando há, a sidebar mostra
+**Atualização X.Y.Z** acima do uso: clicar abre as notas da versão e o botão **Atualizar** baixa, confere a
+assinatura, fecha o Terra, instala e abre de novo. Os dados em `%APPDATA%` ficam. Com um agente ou um programa do
+terminal rodando, ou com algo não salvo, ele pergunta antes. Sem internet nada aparece; se o download ou a
+instalação falhar, a versão atual continua e o motivo aparece junto do botão.
+
 ## Stack
 
 - [Tauri 2](https://tauri.app) — app nativo (Rust + WebView)
@@ -22,6 +45,31 @@ npm install
 npm run tauri dev     # desenvolvimento
 npm run tauri build   # instalador
 ```
+
+## Publicando uma versão
+
+1. Ponha o número novo em `package.json` (`npm version X.Y.Z --no-git-tag-version` atualiza também o lock),
+   `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml` e `src-tauri/Cargo.lock`.
+2. Escreva a seção `## [X.Y.Z] - data` no [CHANGELOG.md](CHANGELOG.md): ela é o texto da release.
+3. Faça o commit e envie a tag `vX.Y.Z`.
+
+A tag dispara o GitHub Actions (`.github/workflows/release.yml`), que testa, gera o instalador do Windows
+(`Terra_X.Y.Z_x64-setup.exe`) e cria a release, junto com a assinatura (`.sig`) e o `latest.json` que o app
+instalado consulta. Ele para se a tag não bater com a versão do app ou se o
+CHANGELOG não tiver a seção. Para conferir antes: `node scripts/release-notes.mjs vX.Y.Z`.
+
+As atualizações são assinadas com uma chave própria do Tauri (não é o certificado do Windows). A privada fica fora
+do repositório: no segredo `TAURI_SIGNING_PRIVATE_KEY` do GitHub Actions e numa cópia em
+`%USERPROFILE%\.tauri\terra-updater.key`. **Guarde um backup dela:** o segredo do GitHub não pode ser lido de volta,
+e sem a chave as versões já instaladas deixam de atualizar. A pública está em `src-tauri/tauri.conf.json`.
+`npm run tauri build` local não assina nem precisa da chave.
+
+O cache do Rust vem do workflow `ci` (`.github/workflows/ci.yml`), que roda a cada push na `main`: envie a `main`
+e espere o `ci` terminar antes de enviar a tag. Sem cache (primeira execução, ou `Cargo.lock` novo) a compilação é do zero.
+
+Para compilar de dentro de um agente do próprio Terra, o teto de memória vale para tudo que ele abre. Se o `rustc`
+falhar com `memory allocation failed` ou `only metadata stub found`, use menos jobs (`cargo build -j 2`), aumente o
+limite em Config → Provedor → Memória ou reduza as Tarefas simultâneas.
 
 ## Onde ficam os dados
 

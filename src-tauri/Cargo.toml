@@ -1,6 +1,6 @@
 [package]
 name = "terra"
-version = "0.1.0"
+version = "0.0.1"
 description = "Terra — intermediário entre você e os agentes de CLI"
 authors = ["Augustowtg"]
 edition = "2024"
@@ -12,7 +12,8 @@ edition = "2024"
 # to make the lib name unique and wouldn't conflict with the bin name.
 # This seems to be only an issue on Windows, see https://github.com/rust-lang/cargo/issues/8519
 name = "terra_lib"
-crate-type = ["staticlib", "cdylib", "rlib"]
+# Só o desktop usa a biblioteca; staticlib e cdylib (celular) alongariam o build.
+crate-type = ["rlib"]
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
@@ -24,6 +25,7 @@ serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 rusqlite = { version = "0.44.0", features = ["bundled"] }
 tauri-plugin-dialog = "2"
+tauri-plugin-updater = "2"
 which = "8.0.7"
 ignore = "0.4"
 portable-pty = "0.9"
@@ -34,9 +36,15 @@ windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Securit
 
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration
+# Sem informação de depuração: compila mais rápido e usa menos memória.
+# O perfil de teste herda deste.
+[profile.dev]
+debug = 0
+
+# LTO "thin" e várias unidades de código: o "fat" com uma só é o build mais lento.
 [profile.release]
-codegen-units = 1
-lto = true
+codegen-units = 16
+lto = "thin"
 opt-level = 3
 panic = "abort"
 strip = true

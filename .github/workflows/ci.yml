@@ -1,0 +1,29 @@
+# Testa a cada push na main e deixa o cache do Rust pronto para a release:
+# uma tag só enxerga o cache criado na branch padrão. Os perfis compilados aqui
+# (teste e release) são os mesmos do release.yml.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          shared-key: windows
+      - run: npm ci
+      - run: npm run build
+      - run: cargo test --locked --manifest-path src-tauri/Cargo.toml
+      - name: Compilar a release (sem instalador)
+        run: npm run tauri build -- --no-bundle -- --locked
