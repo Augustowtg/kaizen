@@ -19,7 +19,7 @@ const versoes = {
   "package-lock.json": lock.packages[""].version,
   "src-tauri/tauri.conf.json": JSON.parse(ler("src-tauri/tauri.conf.json")).version,
   "src-tauri/Cargo.toml": ler("src-tauri/Cargo.toml").match(/^\[package\][^[]*?^version = "([^"]+)"/m)?.[1],
-  "src-tauri/Cargo.lock": ler("src-tauri/Cargo.lock").match(/^name = "terra"\nversion = "([^"]+)"/m)?.[1],
+  "Cargo.lock": ler("Cargo.lock").match(/^name = "terra"\nversion = "([^"]+)"/m)?.[1],
 };
 const diferentes = Object.entries(versoes).filter(([, v]) => v !== versao);
 if (diferentes.length) {

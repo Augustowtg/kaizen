@@ -1,0 +1,22 @@
+[package]
+name = "terra-engine"
+version = "0.0.1"
+edition = "2024"
+
+[lib]
+name = "terra_engine"
+
+[dependencies]
+terra-base = { path = "../base" }
+terra-cli = { path = "../cli" }
+terra-agente = { path = "../agente" }
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+rusqlite = { version = "0.44.0", features = ["bundled"] }
+which = "8.0.7"
+ignore = "0.4"
+portable-pty = "0.9"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_System_JobObjects", "Win32_System_Threading", "Win32_System_SystemInformation"] }

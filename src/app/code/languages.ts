@@ -19,7 +19,7 @@ const markupColors = syntaxHighlighting(
 
 /**
  * Gramáticas embutidas; o manifesto de uma extensão do editor escolhe uma pelo nome
- * (a mesma lista está em `src-tauri/src/app/editor_extensions.rs`). `markdown` não está aqui:
+ * (a mesma lista está em `crates/engine/src/editor_extensions.rs`). `markdown` não está aqui:
  * o arquivo abre no editor formatado.
  */
 const GRAMMARS: Record<string, (path: string) => Extension> = {

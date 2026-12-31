@@ -23,7 +23,7 @@ Como funciona:
 
 Para criar um painel arrastável novo:
 
-1. Adicione o campo da largura em `Layout` (`src-tauri/src/app/settings.rs` e `src/app/types.ts`).
+1. Adicione o campo da largura em `Layout` (`crates/engine/src/settings.rs` e `src/app/types.ts`).
 2. No componente, use `usePanelWidth("campo", padrão)` (`src/app/settings/usePanelWidth.ts`).
 3. Passe a largura para o CSS como variável (`style={{ "--x-w": ... }}`) e limite com `clamp()`.
 4. Coloque um `<Resizer>` (`src/shared/Resizer.tsx`) na borda, com `direction={1}` se o painel
