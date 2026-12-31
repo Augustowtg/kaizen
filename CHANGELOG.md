@@ -6,6 +6,12 @@ Todas as mudanças relevantes do Terra. O formato segue o
 
 O trecho de cada versão é o texto da release no GitHub.
 
+## [Unreleased]
+
+### Adicionado
+
+- Chat Teams na CLI `kaizen`: Geral, bots, troca de conversa e a config de cada bot (ativo, provedor e modelo). Enviar um pedido ainda não chama o modelo.
+
 ## [0.1.0] - 2026-12-31
 
 O backend passou a um workspace Cargo. A interface continua em `src/` e o Tauri em `src-tauri` só delega. O Cursor CLI entra junto de OpenCode e Antigravity.

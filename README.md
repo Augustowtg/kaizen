@@ -95,7 +95,7 @@ kaizen version
 kaizen
 ```
 
-`kaizen version` mostra a versão do projeto. `kaizen` sem argumentos abre uma interface de texto com o histórico da sessão e um input. Enviar um pedido ainda **não** chama o modelo: a execução fica para depois, e a interface avisa isso. `sair` ou o fim da entrada fecha a CLI.
+`kaizen version` mostra a versão do projeto. `kaizen` sem argumentos abre o chat Teams: à esquerda o Geral e os bots ativos, à direita o histórico do selecionado e o input. `/proximo` e `/anterior` trocam de chat, `/chat <nome>` escolhe um, e `/config` mostra o provedor, o modelo e se cada bot está ativo. Essa fatia fica em `config.json` na pasta de dados `kaizen`. Enviar um pedido ainda **não** chama o modelo: a execução fica para depois, e a interface avisa isso. `sair` ou o fim da entrada fecha a CLI.
 
 ## Publicando uma versão
 
