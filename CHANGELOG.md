@@ -6,6 +6,23 @@ Todas as mudanças relevantes do Terra. O formato segue o
 
 O trecho de cada versão é o texto da release no GitHub.
 
+## [0.1.0] - 2026-12-31
+
+O backend passou a um workspace Cargo. A interface continua em `src/` e o Tauri em `src-tauri` só delega. O Cursor CLI entra junto de OpenCode e Antigravity.
+
+### Adicionado
+
+- Provedor Cursor: a CLI `agent` entra no mesmo fluxo de tarefas, Divisor, YoLo e lista de modelos das outras CLIs. Roda `agent -p --output-format stream-json --trust`, com o prompt no argumento, e continua a conversa com `--resume`. Os modelos vêm de `agent models`. YoLo e o modo padrão de escrita usam `--force`; o Divisor em só leitura usa `--mode ask`. A CLI não tem ajuste de esforço.
+- Instalação no Windows com um comando, no PowerShell ou no Git Bash. `TERRA_REF` escolhe a versão.
+- Depois de instalar, o comando `terra` fica no PATH do usuário. Se outro `terra` já estiver no PATH, o instalador avisa.
+
+### Alterado
+
+- Workspace Cargo com os pacotes `base` (banco, erros e tipos comuns), `cli` (adaptadores das CLIs, processo, modelos e cota), `agente` (prompts e regras: Divisor, tarefas, YoLo), `engine` (execução, to-do, tokens, atualização e workspace) e `api` (servidor local isolado na porta 9981).
+- A interface continua em `src/`.
+- Os comandos do Tauri ficam em `src-tauri` e só delegam para os pacotes.
+- OpenCode e Antigravity seguem no pacote `cli`, no mesmo fluxo de tarefas, Divisor e YoLo.
+
 ## [0.0.1] - 2026-12-30
 
 Primeira versão publicada, com instalador para Windows.
