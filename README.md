@@ -111,7 +111,7 @@ Tarefas, conversas e configurações ficam num único arquivo SQLite:
 - padrão: pasta de dados do app (`%APPDATA%\com.terra.app\terra.sqlite` no Windows)
 - ou o caminho na variável de ambiente `TERRA_DB_PATH`
 
-Uso e tokens ficam em `%APPDATA%\terraforme`:
+Uso e tokens ficam em `%APPDATA%\kaizen`:
 
 - `temp.sqlite`: tokens de todos os projetos (a soma da janela de cota) e a última cota informada por cada CLI;
 - `workspace\[nome do projeto]\tokens.sqlite`: os tokens de cada projeto, com sessão, provedor, agente e data.
@@ -126,7 +126,9 @@ provedor e a cada 5 minutos. Se a consulta falhar, o valor salvo continua visív
 Na mesma pasta, `extensions\[nome]\extension.json` são as **extensões do editor** do modo código (cores e comandos de
 Rust, TypeScript, JSON, Markdown, HTML e CSS). O Terra cria as que faltam e não sobrescreve as que você alterou.
 
-Com `TERRA_DB_PATH` apontando para outro banco (testes), a pasta fica ao lado dele, em `[banco]-terraforme`.
+Na primeira abertura, se `%APPDATA%\kaizen` ainda não existir e `%APPDATA%\terraforme` existir, a pasta antiga é movida para `%APPDATA%\kaizen` (uso, tokens e extensões). Se `kaizen` já existir, a pasta antiga fica onde está.
+
+Com `TERRA_DB_PATH` apontando para outro banco (testes), a pasta fica ao lado dele, em `[banco]-kaizen`. A mesma migração vale para `[banco]-terraforme`.
 
 ## Telas
 
@@ -147,7 +149,7 @@ Com `TERRA_DB_PATH` apontando para outro banco (testes), a pasta fica ao lado de
     o provedor e o modelo dele são os do input. O Divisor pode ter os próprios, que valem a partir da próxima divisão; sem
     escolha, usa os do input. Com outro provedor e sem modelo escolhido, usa o padrão da CLI dele.
     Embaixo, o **Padrão do time** (provedor e modelo); embaixo, os agentes
-    padrão do Terraforme (Orquestrador, Analista, Desenvolvedor, Tester, QA, Segurança, Deploy, Versionador)
+    padrão do Kaizen (Orquestrador, Analista, Desenvolvedor, Tester, QA, Segurança, Deploy, Versionador)
     e os criados pelo usuário. Cada agente tem prompt, provedor (Claude Code, OpenCode, Antigravity, Cursor ou Terra)
     e modelo; sem escolha própria, usa o Padrão do time. Cada agente pode ser desativado: ele sai da lista e vai
     para a seção **Desativados**, com a configuração guardada. Os agentes padrão podem ser editados e restaurados; os customizados

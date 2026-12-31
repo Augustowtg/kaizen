@@ -1,6 +1,6 @@
 import { useEditorExtensions } from "../code/editorExtensions";
 
-/** Editor → Extensões do editor: o que cada pasta de `terraforme\extensions` atende, e o liga/desliga. */
+/** Editor → Extensões do editor: o que cada pasta de `kaizen\extensions` atende, e o liga/desliga. */
 export function EditorExtensionsPane() {
   const { list, error, setEnabled } = useEditorExtensions();
 

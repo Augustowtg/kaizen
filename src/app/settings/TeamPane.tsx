@@ -496,7 +496,7 @@ function AgentRow({
 
           <div className="agent-prompt-foot">
             <span className="provider-note">
-              {agent.builtin ? "Agente padrão do Terraforme." : "Agente criado por você."}
+              {agent.builtin ? "Agente padrão do Kaizen." : "Agente criado por você."}
             </span>
             {agent.builtin ? (
               <button
