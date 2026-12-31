@@ -30,7 +30,7 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Recompilar o workspace se o cache não for exato
         if: steps.rust-cache.outputs.cache-hit != 'true'
-        run: cargo clean -p terra -p terra-base -p terra-cli -p terra-agente -p terra-engine -p terra-api
+        run: cargo clean -p terra -p terra-base -p terra-cli -p terra-agente -p terra-engine -p terra-api -p kaizen
       - run: npm ci --no-audit --no-fund
       - run: npm run build
       - run: cargo test --workspace --locked
@@ -54,7 +54,7 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Recompilar o workspace se o cache não for exato
         if: steps.rust-cache.outputs.cache-hit != 'true'
-        run: cargo clean --release -p terra -p terra-base -p terra-cli -p terra-agente -p terra-engine -p terra-api
+        run: cargo clean --release -p terra -p terra-base -p terra-cli -p terra-agente -p terra-engine -p terra-api -p kaizen
       - run: npm ci --no-audit --no-fund
       - run: npm run build
       - name: Compilar a release (sem instalador)

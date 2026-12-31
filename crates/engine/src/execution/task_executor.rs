@@ -23,7 +23,8 @@ use tauri::{AppHandle, Emitter, Manager};
 use crate::{session, settings, todo};
 use crate::settings::Settings;
 use crate::todo::Todo;
-use terra_cli::adapter::{self, RunOptions};
+use terra_cli::adapter::RunOptions;
+use terra_cli::providers_facade;
 use crate::execution::history;
 use crate::execution::runner::{self, Runner, WorkspaceRef};
 use terra_base::db::Db;
@@ -255,9 +256,9 @@ fn run_options(s: &Settings) -> Option<(String, RunOptions)> {
     let agent = s
         .default_provider
         .clone()
-        .filter(|p| adapter::find(p).is_some())
-        .or_else(|| adapter::all().first().map(|a| a.id().to_string()))?;
-    let cli = adapter::find(&agent)?;
+        .filter(|p| providers_facade::find(p).is_some())
+        .or_else(|| providers_facade::all().first().map(|a| a.id().to_string()))?;
+    let cli = providers_facade::find(&agent)?;
     let cfg = s.providers.get(&agent);
     let model = s.default_model.clone().filter(|m| !m.is_empty());
     let effort = model.as_ref().and_then(|m| cfg.and_then(|c| c.effort.get(m)).cloned());

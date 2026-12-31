@@ -79,6 +79,24 @@ npm run tauri dev     # desenvolvimento
 npm run tauri build   # instalador
 ```
 
+### CLI `kaizen`
+
+O comando `kaizen` é o binário da CLI (crate `crates/kaizen`). Ele passa pelas fachadas de provedores, login e uso em `crates/cli`.
+
+```bash
+cargo run -p kaizen -- version   # imprime a versão (0.1.0)
+cargo run -p kaizen              # abre a interface: histórico e input
+```
+
+Com o binário no PATH:
+
+```bash
+kaizen version
+kaizen
+```
+
+`kaizen version` mostra a versão do projeto. `kaizen` sem argumentos abre uma interface de texto com o histórico da sessão e um input. Enviar um pedido ainda **não** chama o modelo: a execução fica para depois, e a interface avisa isso. `sair` ou o fim da entrada fecha a CLI.
+
 ## Publicando uma versão
 
 1. Ponha o número novo em `package.json` (`npm version X.Y.Z --no-git-tag-version` atualiza também o lock),

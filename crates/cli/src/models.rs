@@ -7,14 +7,15 @@ use std::sync::mpsc;
 use std::thread;
 use std::time::Duration;
 
-use super::adapter::{self, CliAdapter, Model};
+use super::adapter::{CliAdapter, Model};
+use super::providers_facade;
 
 /// Teto da consulta: cobre uma CLI que sobe um serviço na primeira chamada.
 const TIMEOUT: Duration = Duration::from_secs(90);
 
 /// Modelos do provedor `agent`. Bloqueia: chame fora da thread da interface.
 pub fn list(agent: &str) -> Result<Vec<Model>, String> {
-    let a = adapter::find(agent).ok_or_else(|| format!("agente desconhecido: {agent}"))?;
+    let a = providers_facade::select(agent)?;
     let bin = which::which(a.binary()).map_err(|_| format!("{} não encontrado no PATH", a.label()))?;
     query(a, bin, TIMEOUT)
 }

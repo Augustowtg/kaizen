@@ -8,7 +8,8 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
 
-use terra_cli::adapter::{self, CliAdapter, RunOptions};
+use terra_cli::adapter::{CliAdapter, RunOptions};
+use terra_cli::providers_facade;
 use terra_cli::event::AgentEvent;
 use crate::handover;
 use super::history::{self, RunRef};
@@ -266,10 +267,13 @@ pub fn check_chat(app: &AppHandle, workspace_id: i64, agent_id: &str) -> AppResu
 
 /// A CLI do agente e o executável dela no PATH.
 fn find_cli(id: &str) -> AppResult<(Box<dyn CliAdapter>, PathBuf)> {
-    let cli = adapter::find(id).ok_or_else(|| AppError(format!("agente desconhecido: {id}")))?;
-    let binary = which::which(cli.binary())
-        .map_err(|_| AppError(format!("{} não encontrado no PATH ({})", cli.label(), cli.binary())))?;
-    Ok((cli, binary))
+    providers_facade::resolve(id).map_err(AppError)
+}
+
+/// Cria o provedor da execução: adaptador, binário e o login pela fachada.
+fn create_cli(id: &str) -> AppResult<(Box<dyn CliAdapter>, PathBuf)> {
+    let created = providers_facade::create(id).map_err(AppError)?;
+    Ok((created.adapter, created.binary))
 }
 
 /// Mostra o pedido do usuário na conversa e inicia a CLI.
@@ -314,7 +318,7 @@ fn start(app: &AppHandle, req: Request, stage: Stage, show: bool) -> AppResult<S
         };
         emit(app, &to, None, &AgentEvent::User { text: prompt.clone() });
     }
-    let (adapter, binary) = find_cli(&agent_id)?;
+    let (adapter, binary) = create_cli(&agent_id)?;
     let ws_path = PathBuf::from(&ws.path);
     let full = match &stage {
         Stage::Split { splitter, next } => {
@@ -481,7 +485,7 @@ fn start(app: &AppHandle, req: Request, stage: Stage, show: bool) -> AppResult<S
 /// Devolve as chaves das tarefas registradas ou retomadas, na ordem, e se o agente fez alguma pergunta.
 fn follow(app: &AppHandle, run: &RunRef, ws_path: &Path, stdout: ChildStdout, splitting: bool) -> (Vec<String>, bool) {
     let workspace_id = run.workspace_id;
-    let adapter = adapter::find(&run.agent).expect("adapter");
+    let adapter = providers_facade::find(&run.agent).expect("adapter");
     let mut last_session: Option<String> = None;
     let mut keys: Vec<String> = Vec::new();
     let mut has_question = false;
