@@ -59,8 +59,37 @@ jobs:
           instalador="src-tauri/target/release/bundle/nsis/Terra_${TAG#v}_x64-setup.exe"
           node scripts/update-manifest.mjs "$TAG" "$instalador" notas.md latest.json
           arquivos=("$instalador" "$instalador.sig" latest.json)
+          # A instalação vai só para a página da release: o notas.md também é o texto
+          # do latest.json, que o app mostra no aviso de atualização.
+          cp notas.md pagina.md
+          sed "s/__TAG__/$TAG/g" >> pagina.md <<'FIM'
+
+          ## Instalação
+
+          No Windows, sem precisar de Rust nem Node. No PowerShell:
+
+          ```powershell
+          irm https://raw.githubusercontent.com/Augustowtg/terra-ide/main/install.ps1 | iex
+          ```
+
+          No Git Bash:
+
+          ```bash
+          curl -fsSL https://raw.githubusercontent.com/Augustowtg/terra-ide/main/install.sh | bash
+          ```
+
+          Os comandos acima instalam a última versão. Para instalar esta (__TAG__) quando já houver outra mais nova, use `TERRA_REF`:
+
+          ```powershell
+          $env:TERRA_REF='__TAG__'; irm https://raw.githubusercontent.com/Augustowtg/terra-ide/main/install.ps1 | iex
+          ```
+
+          ```bash
+          curl -fsSL https://raw.githubusercontent.com/Augustowtg/terra-ide/main/install.sh | TERRA_REF=__TAG__ bash
+          ```
+          FIM
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "${arquivos[@]}" --clobber
           else
-            gh release create "$TAG" "${arquivos[@]}" --verify-tag --title "Terra $TAG" --notes-file notas.md
+            gh release create "$TAG" "${arquivos[@]}" --verify-tag --title "Terra $TAG" --notes-file pagina.md
           fi

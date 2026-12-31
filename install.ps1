@@ -1,5 +1,8 @@
-# Instala o Terra no Windows a partir da última release do GitHub:
+# Instala o Terra no Windows a partir de uma release do GitHub:
 #   irm https://raw.githubusercontent.com/Augustowtg/terra-ide/main/install.ps1 | iex
+# Sem mais nada vem a última versão. Para escolher uma, defina antes:
+#   $env:TERRA_REF = 'v0.0.1'
+# No Git Bash, use o install.sh, que roda este script.
 # Baixa o instalador, confere se ele chegou inteiro e instala em modo silencioso,
 # só para o usuário atual. Instalar por cima atualiza o Terra e não mexe nos
 # dados em %APPDATA%.
@@ -18,10 +21,19 @@
     if (-not [Environment]::Is64BitOperatingSystem) { throw 'O Terra precisa de um Windows de 64 bits.' }
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
+    $ref = "$env:TERRA_REF".Trim()
+    if ($ref -and $ref -cnotmatch '^v[0-9]+\.[0-9]+\.[0-9]+\z') {
+        throw "TERRA_REF inválido: '$ref'. Use o formato vX.Y.Z (ex.: v0.0.1). Nada foi instalado."
+    }
+    $which = if ($ref) { "tags/$ref" } else { 'latest' }
+
     try {
-        $release = Invoke-RestMethod "https://api.github.com/repos/$repo/releases/latest" -UseBasicParsing
+        $release = Invoke-RestMethod "https://api.github.com/repos/$repo/releases/$which" -UseBasicParsing
     } catch {
         if ($_.Exception.Response.StatusCode.value__ -eq 404) {
+            if ($ref) {
+                throw "A versão $ref do Terra não foi encontrada ($releases). Nada foi instalado."
+            }
             throw "Ainda não há release publicada do Terra ($releases). Nada foi instalado."
         }
         throw "Não foi possível consultar o GitHub: $($_.Exception.Message) Nada foi instalado."

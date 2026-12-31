@@ -8,13 +8,35 @@ Windows primeiro; Linux e macOS depois (o stack já é multiplataforma).
 
 ## Instalando (Windows)
 
+Um comando só, sem precisar de Rust nem Node: o instalador já vem compilado na release.
+
 No PowerShell:
 
 ```powershell
 irm https://raw.githubusercontent.com/Augustowtg/terra-ide/main/install.ps1 | iex
 ```
 
-O [install.ps1](install.ps1) baixa o instalador da última release, confere o tamanho e o SHA-256 informados pelo
+No Git Bash:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Augustowtg/terra-ide/main/install.sh | bash
+```
+
+Sem mais nada vem a última versão. Para instalar outra, informe a tag em `TERRA_REF`:
+
+```powershell
+$env:TERRA_REF='v0.0.1'; irm https://raw.githubusercontent.com/Augustowtg/terra-ide/main/install.ps1 | iex
+```
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Augustowtg/terra-ide/main/install.sh | TERRA_REF=v0.0.1 bash
+```
+
+No PowerShell a variável continua valendo na mesma janela; `Remove-Item Env:TERRA_REF` volta para a última versão.
+Instalar uma versão mais antiga por cima também funciona, mas o Terra volta a oferecer a atualização.
+Linux e macOS ainda não têm instalador.
+
+O [install.ps1](install.ps1) (o [install.sh](install.sh) roda ele) baixa o instalador da release, confere o tamanho e o SHA-256 informados pelo
 GitHub e instala só para o seu usuário. Feche o Terra (e qualquer `terra.exe`) antes: o instalador encerraria o
 processo, e por isso o script para sem instalar. Rodar de novo atualiza; os dados em `%APPDATA%` ficam.
 
