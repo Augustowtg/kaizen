@@ -22,6 +22,9 @@ O backend passou a um workspace Cargo. A interface continua em `src/` e o Tauri 
 - A interface continua em `src/`.
 - Os comandos do Tauri ficam em `src-tauri` e só delegam para os pacotes.
 - OpenCode e Antigravity seguem no pacote `cli`, no mesmo fluxo de tarefas, Divisor e YoLo.
+- O CI e a release compilam em jobs paralelos, reaproveitam o cache dos crates do workspace quando o código não mudou e não geram a tela duas vezes. O instalador continua com LTO thin e `opt-level = 3`; `codegen-units` da release passou de 16 para 256 para encurtar essa compilação.
+- Depois do workspace Cargo, o instalador sai em `target/release/bundle/nsis/`. A release procura esse caminho e o antigo `src-tauri/target/`.
+- `target/` e `src-tauri/target/` ficam fora do git. `npm run clean:target` apaga só essas pastas de compilação, quando o disco encher; o próximo build recompila.
 
 ## [0.0.1] - 2026-12-30
 

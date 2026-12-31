@@ -13,7 +13,8 @@ resolver = "2"
 debug = 0
 
 [profile.release]
-codegen-units = 16
+# Mais unidades aceleram o LTO thin; o instalador continua com opt-level 3.
+codegen-units = 256
 lto = "thin"
 opt-level = 3
 panic = "abort"

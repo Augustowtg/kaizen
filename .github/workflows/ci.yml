@@ -1,11 +1,12 @@
-# Testa a cada push na main e deixa o cache do Rust pronto para a release:
-# uma tag só enxerga o cache criado na branch padrão. Os perfis compilados aqui
-# (teste e release) são os mesmos do release.yml.
+# Testa e compila a release a cada push na main, em jobs paralelos, e deixa o
+# cache do Rust pronto para a release: uma tag só enxerga o cache da branch
+# padrão. Os perfis são os mesmos do release.yml.
 name: ci
 
 on:
   push:
     branches: [main]
+  pull_request:
   workflow_dispatch:
 
 jobs:
@@ -19,11 +20,42 @@ jobs:
           cache: npm
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
+        id: rust-cache
         with:
           workspaces: .
-          shared-key: windows
-      - run: npm ci
+          shared-key: windows-test
+          key: ${{ hashFiles('crates/**', 'src-tauri/**', 'src/**', 'index.html') }}
+          cache-workspace-crates: true
+          # PR restaura o cache da main, mas só a main grava: a tag lê esse cache.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Recompilar o workspace se o cache não for exato
+        if: steps.rust-cache.outputs.cache-hit != 'true'
+        run: cargo clean -p terra -p terra-base -p terra-cli -p terra-agente -p terra-engine -p terra-api
+      - run: npm ci --no-audit --no-fund
       - run: npm run build
       - run: cargo test --workspace --locked
+
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        id: rust-cache
+        with:
+          workspaces: .
+          shared-key: windows-release
+          key: ${{ hashFiles('crates/**', 'src-tauri/**', 'src/**', 'index.html') }}
+          cache-workspace-crates: true
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Recompilar o workspace se o cache não for exato
+        if: steps.rust-cache.outputs.cache-hit != 'true'
+        run: cargo clean --release -p terra -p terra-base -p terra-cli -p terra-agente -p terra-engine -p terra-api
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
       - name: Compilar a release (sem instalador)
-        run: npm run tauri build -- --no-bundle -- --locked
+        run: npm run tauri build -- --no-bundle --config scripts/tauri.ci.conf.json -- --locked
