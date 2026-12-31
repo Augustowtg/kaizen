@@ -35,7 +35,7 @@ jobs:
       # Só lê o cache que o workflow ci grava na main: o de uma tag não serve para outra.
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: src-tauri
+          workspaces: .
           shared-key: windows
           save-if: false
       - name: Conferir a versão e separar as notas
@@ -44,7 +44,7 @@ jobs:
       - run: npm ci
       # Tipos e build da tela; os testes Rust precisam do dist/ pronto.
       - run: npm run build
-      - run: cargo test --locked --manifest-path src-tauri/Cargo.toml
+      - run: cargo test --workspace --locked
       - name: Gerar o instalador assinado
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}

@@ -7,6 +7,8 @@ export const MODE_LABEL: Record<string, string> = {
   bypassPermissions: "sem restrições",
   yolo: "YoLo (executa sem perguntar)",
   default: "pedir permissão",
+  ask: "só perguntar",
+  force: "forçar (aplica sem perguntar)",
 };
 
 export const modeLabel = (m: string | null | undefined) => (m ? (MODE_LABEL[m] ?? m) : "");

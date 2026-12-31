@@ -71,7 +71,7 @@ instalação falhar, a versão atual continua e o motivo aparece junto do botão
 
 ## Rodando
 
-Requisitos: Node 20+, Rust (toolchain MSVC no Windows), WebView2 e, para usar o agente, o `claude` no PATH.
+Requisitos: Node 20+, Rust (toolchain MSVC no Windows), WebView2 e, para usar o agente, a CLI do provedor no PATH (`claude`, `opencode`, `agy` ou `agent`).
 
 ```bash
 npm install
@@ -82,7 +82,7 @@ npm run tauri build   # instalador
 ## Publicando uma versão
 
 1. Ponha o número novo em `package.json` (`npm version X.Y.Z --no-git-tag-version` atualiza também o lock),
-   `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml` e `src-tauri/Cargo.lock`.
+   `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml` e `Cargo.lock`.
 2. Escreva a seção `## [X.Y.Z] - data` no [CHANGELOG.md](CHANGELOG.md): ela é o texto da release.
 3. Faça o commit e envie a tag `vX.Y.Z`.
 
@@ -136,7 +136,7 @@ Com `TERRA_DB_PATH` apontando para outro banco (testes), a pasta fica ao lado de
 - **Sidebar**: lista de workspaces (abrir pasta, trocar, remover da lista), botão para recolher e, no rodapé,
   **Config**: modal com uma sidebar em quatro grupos, **Geral** (Tarefas, Uso, Tokens), **Agente** (Provedor, Time), **Editor** (Extensões do editor) e **Extensões** (Plugins, Skills):
   - **Provedor**: provedor, modelo e permissões usados pelo input e, para cada provedor
-    (Claude Code, OpenCode, Antigravity), a lista de modelos com o esforço de cada um;
+    (Claude Code, OpenCode, Antigravity, Cursor), a lista de modelos com o esforço de cada um;
   - **Time**: o time de agentes. **Usar o time** liga ou desliga o time inteiro: desligado, cada mensagem vai direto para o
     agente geral, sem melhorar o pedido nem passar pelo Divisor. Em **Antes de executar** ficam os dois agentes que
     preparam cada mensagem, cada um com o próprio liga/desliga: **Melhorar o pedido antes de executar** (pedido simples
@@ -148,7 +148,7 @@ Com `TERRA_DB_PATH` apontando para outro banco (testes), a pasta fica ao lado de
     escolha, usa os do input. Com outro provedor e sem modelo escolhido, usa o padrão da CLI dele.
     Embaixo, o **Padrão do time** (provedor e modelo); embaixo, os agentes
     padrão do Terraforme (Orquestrador, Analista, Desenvolvedor, Tester, QA, Segurança, Deploy, Versionador)
-    e os criados pelo usuário. Cada agente tem prompt, provedor (Claude Code, OpenCode, Antigravity ou Terra)
+    e os criados pelo usuário. Cada agente tem prompt, provedor (Claude Code, OpenCode, Antigravity, Cursor ou Terra)
     e modelo; sem escolha própria, usa o Padrão do time. Cada agente pode ser desativado: ele sai da lista e vai
     para a seção **Desativados**, com a configuração guardada. Os agentes padrão podem ser editados e restaurados; os customizados
     têm nome e função editáveis e podem ser excluídos. Na seção **Fluxo** fica a ordem de funcionamento, na horizontal: Orquestrador → Analista → Desenvolvedor →
@@ -181,12 +181,12 @@ fica salvo. Regras completas da interface em [docs/interface.md](docs/interface.
   finalizado (backlog e em andamento) passa para ela, e o que foi concluído fica na sessão em que foi feito.
   O to-do mostra a sessão atual; a aba **Sessão** traz só as tarefas dela e **Backlog** traz todas.
 - **Toda mudança em arquivo fica ligada a uma tarefa.** Em cada mensagem, o Terra manda ao agente as regras e as
-  tarefas abertas da sessão (`src-tauri/src/cli/tasks.rs`). Cada atualização que o pedido precisa vira uma tarefa em
+  tarefas abertas da sessão (`crates/agente/src/tasks.rs`). Cada atualização que o pedido precisa vira uma tarefa em
   andamento, com a documentação dela na descrição. No input, quem analisa e registra é o Divisor (abaixo); sem ele
   (executor, ou Divisor que falhou), é o próprio agente, antes de mexer nos arquivos:
   `<terra-tarefa>{"acao":"criar","chave":"login-google","nome":"Login com Google",...}</terra-tarefa>`.
   Chave que já existe retoma a tarefa em vez de duplicar.
-- **Divisor** (`src-tauri/src/cli/splitter.rs`): todo pedido do input passa primeiro por ele, na mesma conversa. Ele lê o
+- **Divisor** (`crates/agente/src/splitter.rs`): todo pedido do input passa primeiro por ele, na mesma conversa. Ele lê o
   projeto sem alterar arquivos e registra as tarefas. Quem as faz depende do **Executar sozinho** do workspace:
   - **Ligado:** entram na fila do executor. Cada tarefa roda com um agente geral próprio (Config → Agente → Provedor),
     até o número de **Tarefas simultâneas**, e a conversa fica livre enquanto elas rodam.
@@ -219,7 +219,7 @@ fica salvo. Regras completas da interface em [docs/interface.md](docs/interface.
   continua ela no chat do Sandbox, que recebe a documentação, os arquivos já alterados e o fim do histórico dela. Não
   retém a tarefa, não pausa o executor nem mexe nas outras. A tarefa passa a ser da conversa, como no Começar, também
   depois de fechar e abrir o app. Com o Sandbox trabalhando, o botão fica desativado.
-- **Executor de tarefas** (pacote `engine`, `src-tauri/src/engine/`): **Executar sozinho**, em Config → Geral → Tarefas.
+- **Executor de tarefas** (pacote `engine`, `crates/engine/src/execution/`): **Executar sozinho**, em Config → Geral → Tarefas.
   **Começa ligado**: ao abrir um workspace, ele começa ou retoma as tarefas da sessão, primeiro as em andamento, depois as
   a fazer. Quem desliga num workspace encontra desligado na próxima vez. Desligado, tarefas paradas no to-do não começam
   sozinhas, e os pedidos do input são feitos no chat do Sandbox. Só roda com a conversa do Sandbox parada.
@@ -242,7 +242,7 @@ fica salvo. Regras completas da interface em [docs/interface.md](docs/interface.
 - **O agente pesquisa as tarefas** rodando o próprio Terra: `terra tarefas [texto] [--status active|todo|done|todas]`.
   Sem nada, lista as ativas com a documentação; o texto procura no nome, chave, tag, documentação e no que foi feito.
   O Terra roda o agente com `TERRA_DB_PATH` e `TERRA_WORKSPACE_ID` no ambiente e manda o comando pronto nas regras;
-  a busca só lê o banco (`src-tauri/src/cli/lookup.rs`).
+  a busca só lê o banco (`crates/engine/src/lookup.rs`).
 - **Ao terminar**, o agente faz um commit local só com os arquivos da tarefa (sem push), com o título,
   os bullets do que foi feito e a linha `Terra-Tarefa: <chave>`, e conclui:
   `<terra-tarefa>{"acao":"concluir","chave":"login-google","feito":["…","…"],"commit":"<hash>"}</terra-tarefa>`.
@@ -259,7 +259,7 @@ Detalhes em [docs/interface.md](docs/interface.md).
 
 ## Perguntas do agente
 
-Quando precisa de uma decisão, o agente escreve um bloco por pergunta (`src-tauri/src/cli/questions.rs`),
+Quando precisa de uma decisão, o agente escreve um bloco por pergunta (`crates/engine/src/questions.rs`),
 e o Terra mostra um cartão no histórico:
 
 - **Aceitar / Não aceitar**: `<terra-pergunta>{"id":"apagar","tipo":"confirmar","pergunta":"Posso apagar a tabela antiga?"}</terra-pergunta>`.
@@ -282,15 +282,16 @@ permissão e, se tiver dúvida, segue a opção recomendada e lista no final o q
 | Claude Code | `--dangerously-skip-permissions` |
 | OpenCode | `--auto` (o OpenCode não tem um modo mais aberto) |
 | Antigravity | `--dangerously-skip-permissions` |
+| Cursor | `--force` (apelido documentado: `--yolo`) |
 
-Junto do pedido vai uma instrução (`YOLO_INSTRUCTIONS` em `src-tauri/src/cli/adapter.rs`) que manda
+Junto do pedido vai uma instrução (`YOLO_INSTRUCTIONS` em `crates/agente/src/yolo.rs`) que manda
 não perguntar, inclusive quando o prompt do agente mandaria perguntar antes. O input mostra a marca **YoLo**
 quando o modo está ligado.
 
 ## Limite de memória
 
 O agente e todos os programas que ele abre (o app que acabou de criar, um `npm run dev`…) rodam dentro de um
-Job Object do Windows com teto de memória somado (`src-tauri/src/cli/memory.rs`). Quem tenta passar do teto
+Job Object do Windows com teto de memória somado (`crates/cli/src/memory.rs`). Quem tenta passar do teto
 recebe erro de falta de memória e cai sozinho, em vez de travar o computador; o histórico mostra um aviso.
 
 - Padrão: metade da RAM física (mínimo 1 GB). Muda em Config → Agente → Provedor → **Memória** (2 a 32 GB ou sem limite).
@@ -312,20 +313,23 @@ A interface mostra os modelos com nome legível, versão no fim e custo quando s
 
 ## Arquitetura
 
-Dois contextos, iguais no backend e no frontend:
+O backend é um workspace Cargo. A interface continua em `src/`. Os comandos do Tauri ficam em `src-tauri` e só delegam.
 
-| contexto | Rust (`src-tauri/src`) | React (`src`) | responsabilidade |
-|---|---|---|---|
-| `app` | `app/` | `app/` | workspaces, to-do, layout |
-| `cli` | `cli/` | `cli/` | tudo sobre as CLIs de agentes |
-| `shared` | `shared/` | `shared/` | banco, erros, utilitários |
+| pacote | onde | responsabilidade |
+|---|---|---|
+| `interface` | `src/` | tudo que é tela |
+| `api` | `crates/api` | servidor local na porta 9981, isolado do resto do app |
+| `cli` | `crates/cli` | adaptadores das CLIs, processo, modelos e cota |
+| `agente` | `crates/agente` | prompts e regras: Divisor, tarefas, YoLo |
+| `engine` | `crates/engine` | execução, to-do, tokens, atualização, workspace e o restante do app |
+| `base` | `crates/base` | banco, erros e tipos comuns |
 
-O contexto `cli` usa adaptadores (`cli/adapter.rs`). Cada CLI implementa `CliAdapter`:
+O pacote `cli` usa adaptadores (`crates/cli/src/adapter.rs`). Cada CLI implementa `CliAdapter`:
 quais argumentos usar e como converter cada linha da saída num `AgentEvent` comum
 (`text`, `tool_use`, `tool_result`, `result`…). O frontend só conhece `AgentEvent`,
 então uma CLI nova entra com um adaptador novo, sem mexer na interface.
 
-A lista de modelos de todos os provedores passa por uma fachada (`cli/models.rs`): ela acha o
+A lista de modelos de todos os provedores passa por uma fachada (`crates/cli/src/models.rs`): ela acha o
 executável, chama o adaptador, limita a consulta a 90s, tira ids vazios ou repetidos e garante que
 toda falha chegue à tela com o motivo. No OpenCode, se o serviço dele ainda estiver subindo
 (`Location plugins did not finish activating`), a consulta é repetida até 3 vezes.
@@ -337,7 +341,11 @@ Provedores:
 | Claude Code | `claude -p --output-format stream-json` | resposta do `initialize` (stream-json); sem ela, os apelidos `fable`, `opus`, `sonnet`, `haiku` | `--effort`, conforme o modelo |
 | OpenCode | `opencode run --format json` | `opencode models` | variante: `provedor/modelo#nível` |
 | Antigravity | `agy --output-format stream-json -p=…` | `agy models` (precisa de login) | `--effort` |
+| Cursor | `agent -p --output-format stream-json --trust` | `agent models` | a CLI não tem esse ajuste |
 
 O adaptador do Claude Code roda `claude -p --output-format stream-json --verbose` na pasta
 do workspace, com o prompt pelo stdin, e continua a conversa com `--resume <sessão>`.
+O Cursor CLI roda `agent -p --output-format stream-json --trust`, com o prompt no argumento,
+e continua com `--resume <sessão>`. No modo só leitura do Divisor usa `--mode ask`; para gravar, `--force`.
 Cada evento é salvo no SQLite e enviado para a tela (`agent://message`).
+O motor (`crates/engine`) orquestra a execução: Divisor, to-do, YoLo e o time valem para todos os provedores.
