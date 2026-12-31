@@ -8,7 +8,7 @@ export interface EditorCommand {
   command: string;
 }
 
-/** Uma pasta de `terraforme\extensions`. */
+/** Uma pasta de `kaizen\extensions`. */
 export interface EditorExtension {
   id: string;
   name: string;
