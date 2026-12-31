@@ -109,7 +109,7 @@ abrir, ao clicar para ver, quando uma execução termina (também parada ou com 
 cada 20 segundos), ao trocar de workspace ou de provedor e a cada 5 minutos. **Nova conversa** recarrega os tokens da
 sessão. Se a consulta falhar, fica o valor salvo, com um ⚠ na barra e o aviso na aba Uso.
 
-Uso e tokens são gravados em `%APPDATA%\terraforme`, com um banco por projeto em `workspace\[nome]` (ver o README).
+Uso e tokens são gravados em `%APPDATA%\kaizen`, com um banco por projeto em `workspace\[nome]` (ver o README).
 
 ## 4. Aba de skill
 
@@ -206,7 +206,7 @@ clique, ou o clique numa aba, volta. O Sandbox continua montado: a conversa, o t
 - O fim de linha do arquivo (CRLF ou LF) é mantido.
 
 **Extensões do editor** (**Config → Editor → Extensões do editor**). Cada uma é uma pasta em
-`%APPDATA%\terraforme\extensions` com um `extension.json`. É só configuração: nada dela é carregado nem executado, e as
+`%APPDATA%\kaizen\extensions` com um `extension.json`. É só configuração: nada dela é carregado nem executado, e as
 gramáticas de cores vêm embutidas no app (`src/app/code/languages.ts`).
 
 ```json

@@ -26,7 +26,7 @@ interface BuiltinAgent {
   prompt: string;
 }
 
-/** Agentes Default do Terraforme, na ordem em que o trabalho costuma passar por eles. */
+/** Agentes Default do Kaizen, na ordem em que o trabalho costuma passar por eles. */
 export const BUILTIN_AGENTS: BuiltinAgent[] = [
   {
     id: "orquestrador",

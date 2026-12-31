@@ -2,9 +2,10 @@
 //!
 //! Os tokens são só os de entrada e saída: os de cache ficam de fora.
 //!
-//! Tudo fica em `%APPDATA%\terraforme`: `temp.sqlite` (tokens de todos os projetos, para a
+//! Tudo fica em `%APPDATA%\kaizen`: `temp.sqlite` (tokens de todos os projetos, para a
 //! janela de cota, e a última cota de cada CLI) e `workspace\[nome]\tokens.sqlite` (os tokens
-//! de cada projeto).
+//! de cada projeto). Na primeira abertura, a pasta antiga `terraforme` passa a ser `kaizen`.
+use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
 
@@ -15,7 +16,9 @@ use crate::usage_dirs;
 use crate::{session, workspace};
 use terra_base::error::AppResult;
 
-const FOLDER: &str = "terraforme";
+const FOLDER: &str = "kaizen";
+/// Nome da pasta de dados antes da troca para `kaizen`.
+const LEGACY_FOLDER: &str = "terraforme";
 const TEMP_DB: &str = "temp.sqlite";
 
 const SCHEMA: &str = "
@@ -65,14 +68,68 @@ pub struct Summary {
     pub session: Vec<Spent>,
 }
 
-/// Onde fica a pasta `terraforme`. Só o banco padrão do app usa a pasta real do usuário; com
+/// Onde fica a pasta `kaizen`. Só o banco padrão do app usa a pasta real do usuário; com
 /// outro banco (`TERRA_DB_PATH`, nos testes) ela fica ao lado dele.
+///
+/// Se `kaizen` ainda não existe e a pasta antiga existe, a antiga é movida (ou copiada) para
+/// `kaizen` antes de devolver o caminho.
 pub fn resolve_root(db_path: &Path, app_data_dir: &Path, data_dir: &Path) -> PathBuf {
+    let root = planned_root(db_path, app_data_dir, data_dir);
+    migrate_legacy_root(&root)
+}
+
+fn planned_root(db_path: &Path, app_data_dir: &Path, data_dir: &Path) -> PathBuf {
     if db_path == app_data_dir.join("terra.sqlite") {
         return data_dir.join(FOLDER);
     }
     let stem = db_path.file_stem().unwrap_or_default().to_string_lossy();
     db_path.with_file_name(format!("{stem}-{FOLDER}"))
+}
+
+/// Pasta antiga ao lado da nova: `terraforme` ou `[banco]-terraforme`.
+fn legacy_root(new_root: &Path) -> Option<PathBuf> {
+    let name = new_root.file_name()?.to_str()?;
+    let legacy = if name == FOLDER {
+        LEGACY_FOLDER.to_string()
+    } else {
+        let stem = name.strip_suffix(&format!("-{FOLDER}"))?;
+        format!("{stem}-{LEGACY_FOLDER}")
+    };
+    Some(new_root.with_file_name(legacy))
+}
+
+/// Move a pasta antiga para `kaizen` quando a nova ainda não existe. Se o rename falhar,
+/// copia e só então apaga a antiga. Se nem isso der, continua usando a pasta antiga.
+fn migrate_legacy_root(new_root: &Path) -> PathBuf {
+    let Some(old) = legacy_root(new_root) else {
+        return new_root.to_path_buf();
+    };
+    if new_root.exists() || !old.is_dir() {
+        return new_root.to_path_buf();
+    }
+    if fs::rename(&old, new_root).is_ok() {
+        return new_root.to_path_buf();
+    }
+    if copy_dir(&old, new_root).is_ok() {
+        let _ = fs::remove_dir_all(&old);
+        return new_root.to_path_buf();
+    }
+    let _ = fs::remove_dir_all(new_root);
+    if old.is_dir() { old } else { new_root.to_path_buf() }
+}
+
+fn copy_dir(from: &Path, to: &Path) -> std::io::Result<()> {
+    fs::create_dir_all(to)?;
+    for entry in fs::read_dir(from)? {
+        let entry = entry?;
+        let dest = to.join(entry.file_name());
+        if entry.file_type()?.is_dir() {
+            copy_dir(&entry.path(), &dest)?;
+        } else {
+            fs::copy(entry.path(), dest)?;
+        }
+    }
+    Ok(())
 }
 
 /// Os bancos de uso e tokens. As conexões são abertas a cada operação, uma de cada vez.
@@ -245,7 +302,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("terra-usage-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let db = Db::open(&dir.join("t.sqlite")).unwrap();
-        (db, Store::new(dir.join("terraforme")), dir)
+        (db, Store::new(dir.join("kaizen")), dir)
     }
 
     fn t(input: u64, output: u64) -> Tokens {
@@ -274,8 +331,8 @@ mod tests {
         assert_eq!(store.in_window("claude", 300, None).unwrap(), 115);
         // Janela que já terminou há muito tempo atrás não pega o que é de agora.
         assert_eq!(store.in_window("claude", 300, Some("2999-01-01T00:00:00+00:00")).unwrap(), 0);
-        assert!(dir.join("terraforme/temp.sqlite").is_file());
-        assert!(dir.join("terraforme/workspace/w/tokens.sqlite").is_file());
+        assert!(dir.join("kaizen/temp.sqlite").is_file());
+        assert!(dir.join("kaizen/workspace/w/tokens.sqlite").is_file());
         let _ = std::fs::remove_dir_all(dir);
     }
 
@@ -301,7 +358,7 @@ mod tests {
             .unwrap();
         store.record(&conn, 1, "claude", "agente", t(1, 0)).unwrap();
         store.record(&conn, 2, "claude", "agente", t(2, 0)).unwrap();
-        let ws = dir.join("terraforme/workspace");
+        let ws = dir.join("kaizen/workspace");
         assert!(ws.join("app/tokens.sqlite").is_file() && ws.join("app (2)/tokens.sqlite").is_file());
 
         workspace::rename(&conn, 1, "novo: nome").unwrap();
@@ -326,7 +383,7 @@ mod tests {
         store.init(&conn).unwrap();
         store.init(&conn).unwrap();
         // Sem o banco da raiz a cópia roda de novo: o do projeto não pode duplicar.
-        std::fs::remove_file(dir.join("terraforme/temp.sqlite")).unwrap();
+        std::fs::remove_file(dir.join("kaizen/temp.sqlite")).unwrap();
         store.init(&conn).unwrap();
 
         assert_eq!(total(&store.summary(&conn, 1).unwrap().session), 7);
@@ -340,7 +397,66 @@ mod tests {
     fn banco_de_teste_nao_usa_a_pasta_real() {
         let app = Path::new("/dados/com.terra.app");
         let data = Path::new("/dados");
-        assert_eq!(resolve_root(&app.join("terra.sqlite"), app, data), data.join("terraforme"));
-        assert_eq!(resolve_root(Path::new("/dados/t.sqlite"), app, data), data.join("t-terraforme"));
+        assert_eq!(resolve_root(&app.join("terra.sqlite"), app, data), data.join("kaizen"));
+        assert_eq!(resolve_root(Path::new("/dados/t.sqlite"), app, data), data.join("t-kaizen"));
+    }
+
+    fn scratch(tag: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("terra-migrate-{tag}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn pasta_antiga_vira_kaizen_na_primeira_abertura() {
+        let dir = scratch("padrao");
+        let app = dir.join("com.terra.app");
+        std::fs::create_dir_all(&app).unwrap();
+        let old = dir.join("terraforme");
+        std::fs::create_dir_all(old.join("workspace/w")).unwrap();
+        std::fs::write(old.join("temp.sqlite"), b"tokens").unwrap();
+        std::fs::write(old.join("workspace/w/tokens.sqlite"), b"projeto").unwrap();
+
+        let root = resolve_root(&app.join("terra.sqlite"), &app, &dir);
+        assert_eq!(root, dir.join("kaizen"));
+        assert_eq!(std::fs::read(root.join("temp.sqlite")).unwrap(), b"tokens");
+        assert_eq!(std::fs::read(root.join("workspace/w/tokens.sqlite")).unwrap(), b"projeto");
+        assert!(!old.exists());
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn pasta_de_teste_antiga_vira_kaizen() {
+        let dir = scratch("teste");
+        let app = dir.join("com.terra.app");
+        let old = dir.join("t-terraforme");
+        std::fs::create_dir_all(&old).unwrap();
+        std::fs::write(old.join("temp.sqlite"), b"teste").unwrap();
+
+        let root = resolve_root(&dir.join("t.sqlite"), &app, &dir);
+        assert_eq!(root, dir.join("t-kaizen"));
+        assert_eq!(std::fs::read(root.join("temp.sqlite")).unwrap(), b"teste");
+        assert!(!old.exists());
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn kaizen_existente_nao_e_sobrescrito() {
+        let dir = scratch("ambas");
+        let app = dir.join("com.terra.app");
+        std::fs::create_dir_all(&app).unwrap();
+        let old = dir.join("terraforme");
+        let new = dir.join("kaizen");
+        std::fs::create_dir_all(&old).unwrap();
+        std::fs::create_dir_all(&new).unwrap();
+        std::fs::write(old.join("temp.sqlite"), b"antiga").unwrap();
+        std::fs::write(new.join("temp.sqlite"), b"nova").unwrap();
+
+        let root = resolve_root(&app.join("terra.sqlite"), &app, &dir);
+        assert_eq!(root, new);
+        assert_eq!(std::fs::read(new.join("temp.sqlite")).unwrap(), b"nova");
+        assert_eq!(std::fs::read(old.join("temp.sqlite")).unwrap(), b"antiga");
+        let _ = std::fs::remove_dir_all(dir);
     }
 }

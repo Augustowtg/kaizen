@@ -1,4 +1,4 @@
-//! A pasta de cada projeto em `terraforme/workspace/[nome]`.
+//! A pasta de cada projeto em `kaizen/workspace/[nome]`.
 //!
 //! O dono de uma pasta é o caminho do projeto, gravado no banco dela: o nome é só o rótulo.
 //! Assim dois projetos com o mesmo nome não dividem o arquivo e renomear não perde o histórico.

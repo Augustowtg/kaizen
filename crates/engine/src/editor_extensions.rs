@@ -1,4 +1,4 @@
-//! Extensões do editor do modo código: uma pasta por extensão em `terraforme\extensions`, com um
+//! Extensões do editor do modo código: uma pasta por extensão em `kaizen\extensions`, com um
 //! manifesto que é só configuração (tipos de arquivo, gramática de cores e comandos). Nada daqui é
 //! carregado nem executado; as gramáticas vêm embutidas no app e os comandos vão para o terminal.
 //!
@@ -72,7 +72,7 @@ pub struct EditorExtensions {
 }
 
 impl EditorExtensions {
-    /// `root` é a pasta `terraforme`.
+    /// `root` é a pasta `kaizen`.
     pub fn new(root: &Path) -> Self {
         Self { dir: root.join("extensions") }
     }
