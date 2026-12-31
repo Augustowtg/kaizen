@@ -25,6 +25,7 @@ O backend passou a um workspace Cargo. A interface continua em `src/` e o Tauri 
 - O CI e a release compilam em jobs paralelos, reaproveitam o cache dos crates do workspace quando o código não mudou e não geram a tela duas vezes. O instalador continua com LTO thin e `opt-level = 3`; `codegen-units` da release passou de 16 para 256 para encurtar essa compilação.
 - Depois do workspace Cargo, o instalador sai em `target/release/bundle/nsis/`. A release procura esse caminho e o antigo `src-tauri/target/`.
 - `target/` e `src-tauri/target/` ficam fora do git. `npm run clean:target` apaga só essas pastas de compilação, quando o disco encher; o próximo build recompila.
+- Uso, tokens e extensões do editor ficam em `%APPDATA%\kaizen`. Na primeira abertura, se essa pasta ainda não existir e `%APPDATA%\terraforme` existir, a pasta antiga é movida para `kaizen`.
 
 ## [0.0.1] - 2026-12-30
 
