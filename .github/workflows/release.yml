@@ -1,7 +1,8 @@
 # Publica uma versão do Terra a cada tag vX.Y.Z: confere a versão, testa, gera o
 # instalador do Windows e cria a release com o trecho da versão no CHANGELOG.
-# A release leva também o que o app instalado usa para se atualizar: a assinatura
-# do instalador e o latest.json. A chave privada é o segredo TAURI_SIGNING_PRIVATE_KEY.
+# Testes e instalador correm em paralelo. A release leva também o que o app
+# instalado usa para se atualizar: a assinatura do instalador e o latest.json.
+# A chave privada é o segredo TAURI_SIGNING_PRIVATE_KEY.
 # Para uma tag já enviada, rode pelo Actions com a tag no campo "tag".
 name: release
 
@@ -21,7 +22,7 @@ env:
   TAG: ${{ inputs.tag || github.ref_name }}
 
 jobs:
-  release:
+  test:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -34,29 +35,100 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       # Só lê o cache que o workflow ci grava na main: o de uma tag não serve para outra.
       - uses: Swatinem/rust-cache@v2
+        id: rust-cache
         with:
           workspaces: .
-          shared-key: windows
+          shared-key: windows-test
+          key: ${{ hashFiles('crates/**', 'src-tauri/**', 'src/**', 'index.html') }}
+          cache-workspace-crates: true
           save-if: false
+      - name: Recompilar o workspace se o cache não for exato
+        if: steps.rust-cache.outputs.cache-hit != 'true'
+        run: cargo clean -p terra -p terra-base -p terra-cli -p terra-agente -p terra-engine -p terra-api
       - name: Conferir a versão e separar as notas
         shell: bash
         run: node scripts/release-notes.mjs "$TAG" notas.md
-      - run: npm ci
+      - run: npm ci --no-audit --no-fund
       # Tipos e build da tela; os testes Rust precisam do dist/ pronto.
       - run: npm run build
       - run: cargo test --workspace --locked
+
+  bundle:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        id: rust-cache
+        with:
+          workspaces: .
+          shared-key: windows-release
+          key: ${{ hashFiles('crates/**', 'src-tauri/**', 'src/**', 'index.html') }}
+          cache-workspace-crates: true
+          save-if: false
+      - name: Recompilar o workspace se o cache não for exato
+        if: steps.rust-cache.outputs.cache-hit != 'true'
+        run: cargo clean --release -p terra -p terra-base -p terra-cli -p terra-agente -p terra-engine -p terra-api
+      - name: Conferir a versão e separar as notas
+        shell: bash
+        run: node scripts/release-notes.mjs "$TAG" notas.md
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
       - name: Gerar o instalador assinado
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           # Vazia se a chave não tem senha.
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-        run: npm run tauri build -- --bundles nsis --config scripts/tauri.release.conf.json -- --locked
+        run: npm run tauri build -- --bundles nsis --config scripts/tauri.release.conf.json --config scripts/tauri.ci.conf.json -- --locked
+      - name: Guardar o instalador
+        shell: bash
+        run: |
+          nome="Terra_${TAG#v}_x64-setup.exe"
+          for pasta in target/release/bundle/nsis src-tauri/target/release/bundle/nsis; do
+            if [ -f "$pasta/$nome" ]; then
+              mkdir -p dist-instalador
+              cp "$pasta/$nome" "$pasta/$nome.sig" dist-instalador/
+              exit 0
+            fi
+          done
+          echo "Instalador $nome não encontrado em target/ nem em src-tauri/target/." >&2
+          exit 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: instalador-windows
+          path: dist-instalador/
+          if-no-files-found: error
+
+  publish:
+    needs: [test, bundle]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/download-artifact@v4
+        with:
+          name: instalador-windows
+          path: dist-instalador
+      - name: Conferir a versão e separar as notas
+        shell: bash
+        run: node scripts/release-notes.mjs "$TAG" notas.md
       - name: Criar a release
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          instalador="src-tauri/target/release/bundle/nsis/Terra_${TAG#v}_x64-setup.exe"
+          instalador="dist-instalador/Terra_${TAG#v}_x64-setup.exe"
           node scripts/update-manifest.mjs "$TAG" "$instalador" notas.md latest.json
           arquivos=("$instalador" "$instalador.sig" latest.json)
           # A instalação vai só para a página da release: o notas.md também é o texto

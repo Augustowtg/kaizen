@@ -97,8 +97,21 @@ do repositório: no segredo `TAURI_SIGNING_PRIVATE_KEY` do GitHub Actions e numa
 e sem a chave as versões já instaladas deixam de atualizar. A pública está em `src-tauri/tauri.conf.json`.
 `npm run tauri build` local não assina nem precisa da chave.
 
-O cache do Rust vem do workflow `ci` (`.github/workflows/ci.yml`), que roda a cada push na `main`: envie a `main`
-e espere o `ci` terminar antes de enviar a tag. Sem cache (primeira execução, ou `Cargo.lock` novo) a compilação é do zero.
+O cache do Rust vem do workflow `ci` (`.github/workflows/ci.yml`), que roda a cada push na `main` e em pull request.
+Os testes e a compilação da release correm em jobs paralelos. Envie a `main` e espere o `ci` terminar antes de enviar
+a tag. Sem cache (primeira execução, ou `Cargo.lock` novo) a compilação é do zero. Com cache e o mesmo código, o
+CI reaproveita também os crates do workspace.
+
+A pasta `target/` (e, em builds antigos, `src-tauri/target/`) guarda objetos do Cargo e cresce com o tempo: neste
+repositório um ciclo de teste + release passou de 2 GB. Ela não entra no git. Para liberar disco de vez em quando:
+
+```bash
+npm run clean:target
+```
+
+O comando apaga só `target/` e `src-tauri/target/`. Código, git e os dados do Terra em `%APPDATA%` ficam. O próximo
+`cargo build`, `cargo test` ou `npm run tauri build` recompila. Para só limpar quando passar de um teto:
+`node scripts/clean-target.mjs --if-bigger-than-gb 3`.
 
 Para compilar de dentro de um agente do próprio Terra, o teto de memória vale para tudo que ele abre. Se o `rustc`
 falhar com `memory allocation failed` ou `only metadata stub found`, use menos jobs (`cargo build -j 2`), aumente o
