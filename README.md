@@ -43,6 +43,17 @@ processo, e por isso o script para sem instalar. Rodar de novo atualiza; os dado
 O instalador não é assinado com certificado do Windows. Baixado à mão pela
 [página de releases](https://github.com/Augustowtg/terra-ide/releases), o SmartScreen pode avisar antes de abrir.
 
+### Comando `terra`
+
+Depois de instalar, `terra` no PowerShell, no CMD ou no Git Bash abre o app. Se o terminal não enxergar o
+comando, abra um novo. Para isso o script põe a pasta do Terra no **fim** do PATH do seu usuário (o PATH da máquina
+não muda); instalar de novo não repete a entrada.
+
+O terraforme também tem um comando `terra`. Se ele, ou qualquer outro
+`terra`, já estiver no PATH, continua respondendo pelo comando: o instalador avisa qual é o caminho, e o app abre
+pelo menu Iniciar ou pelo caminho completo do `terra.exe` mostrado no aviso (em geral
+`%LOCALAPPDATA%\Terra\terra.exe`). Desinstalar o Terra não tira a entrada do PATH.
+
 ## Atualizando pelo app
 
 O Terra instalado procura versão nova ao abrir e depois a cada hora. Quando há, a sidebar mostra

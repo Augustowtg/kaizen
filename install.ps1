@@ -5,7 +5,8 @@
 # No Git Bash, use o install.sh, que roda este script.
 # Baixa o instalador, confere se ele chegou inteiro e instala em modo silencioso,
 # só para o usuário atual. Instalar por cima atualiza o Terra e não mexe nos
-# dados em %APPDATA%.
+# dados em %APPDATA%. No fim, põe a pasta do Terra no fim do PATH do usuário,
+# para o comando `terra` abrir o app, sem passar na frente de outro `terra`.
 #
 # Tudo fica dentro de um bloco: com `irm | iex` o script roda na sessão de quem
 # chamou, que não deve herdar variáveis nem ser fechada por um `exit`.
@@ -16,6 +17,71 @@
 
     $repo = 'Augustowtg/terra-ide'
     $releases = "https://github.com/$repo/releases"
+
+    # Uma entrada do PATH pronta para comparar: sem aspas, expandida e sem a barra final.
+    function ConvertTo-PathEntry([string]$entry) {
+        [Environment]::ExpandEnvironmentVariables($entry.Trim().Trim('"')).TrimEnd('\')
+    }
+
+    # Acrescenta a pasta ao fim do Path guardado na chave, se ainda não estiver lá.
+    # O valor é lido sem expandir e gravado com o mesmo tipo: o que já existia fica
+    # igual. Não é `setx`, que corta valores longos.
+    function Add-TerraToPath([Microsoft.Win32.RegistryKey]$key, [string]$dir) {
+        $path = [string]$key.GetValue('Path', '', 'DoNotExpandEnvironmentNames')
+        $wanted = ConvertTo-PathEntry $dir
+        if ($path.Split(';') | Where-Object { (ConvertTo-PathEntry $_) -eq $wanted }) { return $false }
+        $kind = if ($key.GetValueNames() -contains 'Path') { $key.GetValueKind('Path') } else { 'ExpandString' }
+        $separator = if ($path -and -not $path.EndsWith(';')) { ';' } else { '' }
+        $key.SetValue('Path', "$path$separator$dir", $kind)
+        return $true
+    }
+
+    # O arquivo que responde por `terra` num PATH: a primeira pasta que tem um.
+    function Find-TerraCommand([string]$path) {
+        $extensions = @('.ps1') + "$env:PATHEXT".Split(';')
+        foreach ($entry in $path.Split(';')) {
+            $folder = ConvertTo-PathEntry $entry
+            if (-not $folder) { continue }
+            foreach ($extension in $extensions) {
+                $file = "$folder\terra$($extension.ToLower())"
+                if ([IO.File]::Exists($file)) { return $file }
+            }
+        }
+    }
+
+    # Deixa o app instalado disponível como `terra` e diz como abri-lo.
+    function Register-TerraCommand {
+        # A pasta vem do registro de desinstalação, que o instalador grava entre aspas.
+        $uninstall = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Terra'
+        $dir = "$((Get-ItemProperty $uninstall).InstallLocation)".Trim('"')
+        $exe = "$dir\terra.exe"
+        if (-not $dir -or -not [IO.File]::Exists($exe)) { throw "Não achei o terra.exe em '$dir'." }
+
+        $key = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey('Environment')
+        try {
+            $added = Add-TerraToPath $key $dir
+            $userPath = [string]$key.GetValue('Path', '')
+        } finally {
+            $key.Close()
+        }
+        # Apagar uma variável que não existe avisa o Windows de que o ambiente mudou:
+        # sem isso, um terminal novo só veria o PATH depois de sair e entrar de novo.
+        if ($added) { [Environment]::SetEnvironmentVariable('TERRA_PATH_REFRESH', $null, 'User') }
+        # Vale já para esta janela do PowerShell.
+        if (($env:Path.Split(';') | ForEach-Object { ConvertTo-PathEntry $_ }) -notcontains (ConvertTo-PathEntry $dir)) {
+            $env:Path = "$($env:Path.TrimEnd(';'));$dir"
+        }
+
+        # Num terminal novo, o PATH da máquina vem antes do PATH do usuário.
+        $first = Find-TerraCommand "$([Environment]::GetEnvironmentVariable('Path', 'Machine'));$userPath"
+        if ($first -and $first -ne $exe) {
+            Write-Warning "Já há outro 'terra' no PATH, e é ele que continua respondendo pelo comando: $first"
+            Write-Host "Abra o Terra pelo menu Iniciar ou pelo caminho completo: $exe"
+        } else {
+            Write-Host 'Abra pelo menu Iniciar ou digite terra no PowerShell, no CMD ou no Git Bash.'
+            Write-Host 'Se o terminal não enxergar o comando, abra um novo.'
+        }
+    }
 
     if ($env:OS -ne 'Windows_NT') { throw 'O Terra por enquanto só tem instalador para Windows.' }
     if (-not [Environment]::Is64BitOperatingSystem) { throw 'O Terra precisa de um Windows de 64 bits.' }
@@ -80,7 +146,14 @@
         if ($process.ExitCode -ne 0) {
             throw "O instalador terminou com o código $($process.ExitCode). Baixe e rode à mão: $releases"
         }
-        Write-Host "Terra $($release.tag_name) instalado. Abra pelo menu Iniciar."
+        Write-Host "Terra $($release.tag_name) instalado."
+        # O app já está instalado: uma falha no PATH é só um aviso.
+        try {
+            Register-TerraCommand
+        } catch {
+            Write-Warning "Não foi possível criar o comando terra: $($_.Exception.Message)"
+            Write-Host 'Abra o Terra pelo menu Iniciar.'
+        }
     } finally {
         Remove-Item $dir -Recurse -Force -ErrorAction SilentlyContinue
     }
