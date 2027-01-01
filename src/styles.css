@@ -80,11 +80,16 @@ button:disabled {
 
 * {
   scrollbar-width: none;
+  -ms-overflow-style: none;
 }
-*::-webkit-scrollbar {
+*::-webkit-scrollbar,
+*::-webkit-scrollbar-thumb,
+*::-webkit-scrollbar-track,
+*::-webkit-scrollbar-corner {
   display: none;
   width: 0;
   height: 0;
+  background: transparent;
 }
 
 /* ---------- shell ---------- */
@@ -2825,10 +2830,31 @@ body.is-resizing-row {
 .tf-main > .teams,
 .tf-main > .tf-consumo,
 .tf-main > .tf-config,
-.tf-main > .config-pane {
+.tf-main > .config-pane,
+.tf-chat .feed,
+.teams-side,
+.teams-main {
   flex: 1;
   min-height: 0;
   overflow: auto;
+  scrollbar-width: none;
+  scrollbar-gutter: auto;
+  -ms-overflow-style: none;
+}
+.tf-main > .tf-chat::-webkit-scrollbar,
+.tf-main > .teams::-webkit-scrollbar,
+.tf-main > .tf-consumo::-webkit-scrollbar,
+.tf-main > .tf-config::-webkit-scrollbar,
+.tf-main > .config-pane::-webkit-scrollbar,
+.tf-chat .feed::-webkit-scrollbar,
+.teams-side::-webkit-scrollbar,
+.teams-main::-webkit-scrollbar,
+.tf-main > .tf-config::-webkit-scrollbar-thumb,
+.tf-main > .tf-config::-webkit-scrollbar-track {
+  display: none;
+  width: 0;
+  height: 0;
+  background: transparent;
 }
 .tf-foot {
   padding: 0 1ch;
