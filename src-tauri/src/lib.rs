@@ -49,6 +49,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::app::workspace_list,
             commands::app::workspace_open,
+            commands::app::workspace_cwd,
             commands::app::workspace_touch,
             commands::app::workspace_rename,
             commands::app::workspace_remove,

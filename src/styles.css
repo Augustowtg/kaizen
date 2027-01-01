@@ -42,6 +42,15 @@ body,
   height: 100%;
   margin: 0;
   overflow: hidden;
+  scrollbar-width: none;
+}
+
+html::-webkit-scrollbar,
+body::-webkit-scrollbar,
+#root::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
 }
 
 button,
@@ -69,15 +78,13 @@ button:disabled {
   outline-offset: 1px;
 }
 
-::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
+* {
+  scrollbar-width: none;
 }
-::-webkit-scrollbar-thumb {
-  background: var(--line-strong);
-  border: 3px solid transparent;
-  background-clip: content-box;
-  border-radius: 10px;
+*::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
 }
 
 /* ---------- shell ---------- */
@@ -577,8 +584,6 @@ textarea {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  /* a barra de rolagem (10px) tem lugar fixo: 12 + 10 = os 22px da esquerda e do input */
-  scrollbar-gutter: stable;
   padding: 18px 12px 8px 22px;
   display: flex;
   flex-direction: column;
@@ -2730,18 +2735,10 @@ body.is-resizing-row {
   display: grid;
   grid-template-rows: auto 1fr auto;
   height: 100%;
+  overflow: hidden;
   background: var(--bg);
   color: var(--text);
   font-family: var(--mono);
-}
-.tf-workspace {
-  color: var(--muted);
-  padding: 0.35em 1ch;
-  max-width: 180px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  line-height: 1;
 }
 .tf-nav {
   display: flex;
@@ -2822,6 +2819,16 @@ body.is-resizing-row {
   min-height: 0;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
+}
+.tf-main > .tf-chat,
+.tf-main > .teams,
+.tf-main > .tf-consumo,
+.tf-main > .tf-config,
+.tf-main > .config-pane {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
 }
 .tf-foot {
   padding: 0 1ch;
