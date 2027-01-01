@@ -93,9 +93,7 @@ impl TeamsConfig {
                     TeamBot {
                         provider: text("provider"),
                         model: text("model"),
-                        disabled: bot["disabled"]
-                            .as_bool()
-                            .unwrap_or_else(|| TeamBot::default_for(id).disabled),
+                        disabled: bot["disabled"].as_bool().unwrap_or(false),
                     },
                 )
             })
@@ -117,21 +115,22 @@ impl TeamsConfig {
         if !json["agent"].is_object() {
             json["agent"] = json!({});
         }
-        json["agent"]["teams"] = self
-            .teams
-            .iter()
-            .map(|(id, bot)| {
-                (
-                    id.clone(),
-                    json!({
-                        "provider": bot.provider,
-                        "model": bot.model,
-                        "disabled": bot.disabled,
-                    }),
-                )
-            })
-            .collect::<serde_json::Map<_, _>>()
-            .into();
+        let mut teams = json["agent"]["teams"]
+            .as_object()
+            .cloned()
+            .unwrap_or_default();
+        teams.retain(|id, _| !crate::teams::BOTS.iter().any(|b| b.id == id));
+        for (id, bot) in &self.teams {
+            teams.insert(
+                id.clone(),
+                json!({
+                    "provider": bot.provider,
+                    "model": bot.model,
+                    "disabled": bot.disabled,
+                }),
+            );
+        }
+        json["agent"]["teams"] = teams.into();
         let text = serde_json::to_string_pretty(&json).map_err(|e| e.to_string())?;
         fs::write(path, text).map_err(|e| e.to_string())
     }
@@ -221,6 +220,36 @@ mod tests {
         let loaded = TeamsConfig::load_file(&path);
         assert_eq!(loaded.team_bot("analista").model.as_deref(), Some("opus"));
         assert!(loaded.team_bot_off("analista"));
+        let _ = fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    #[test]
+    fn entrada_salva_sem_disabled_fica_ativa() {
+        let path = temp_file("disabled-missing");
+        fs::write(
+            &path,
+            r#"{"agent":{"teams":{"seguranca":{"provider":"claude"}}}}"#,
+        )
+        .unwrap();
+        let config = TeamsConfig::load_file(&path);
+        assert!(!config.team_bot_off("seguranca"));
+        let _ = fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    #[test]
+    fn grava_os_bots_e_mantem_chave_que_nao_e_bot() {
+        let path = temp_file("keep-docs");
+        fs::write(
+            &path,
+            r#"{"agent":{"teams":{"aba-docs":{"disabled":true},"qa":{"disabled":false}}}}"#,
+        )
+        .unwrap();
+        let mut config = TeamsConfig::load_file(&path);
+        config.bot_mut("qa").disabled = true;
+        config.save_file(&path).unwrap();
+        let json: Value = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
+        assert_eq!(json["agent"]["teams"]["aba-docs"]["disabled"], true);
+        assert_eq!(json["agent"]["teams"]["qa"]["disabled"], true);
         let _ = fs::remove_dir_all(path.parent().unwrap());
     }
 

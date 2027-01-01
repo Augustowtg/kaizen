@@ -85,7 +85,7 @@ O comando `kaizen` é o binário da CLI (crate `crates/kaizen`). Ele passa pelas
 
 ```bash
 cargo run -p kaizen -- version   # imprime a versão (0.1.0)
-cargo run -p kaizen              # abre a interface: histórico e input
+cargo run -p kaizen              # abre o chat Teams: Geral, bots e input
 ```
 
 Com o binário no PATH:

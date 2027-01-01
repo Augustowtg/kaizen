@@ -298,8 +298,16 @@ fn submit<W: Write>(session: &mut Session, output: &mut W, text: &str) -> Result
         session.history[0].push(format!("você: {text}"));
         let (targets, _) = teams::mentions(text);
         if targets.is_empty() {
+            let diretor = teams::diretor();
             let _ = writeln!(output, "você: {text}");
-            let _ = writeln!(output, "→ {}", BOTS[teams::diretor()].name);
+            if session.config.team_bot_off(BOTS[diretor].id) {
+                let note = format!("{} está desativado.", BOTS[diretor].name);
+                session.history[0].push(note.clone());
+                let _ = writeln!(output, "{note}");
+            } else {
+                session.history[diretor + 1].push(format!("você: {text}"));
+                let _ = writeln!(output, "→ {}", BOTS[diretor].name);
+            }
         } else {
             let _ = writeln!(output, "você: {text}");
             for i in targets {
@@ -476,6 +484,35 @@ mod tests {
         let text = run_ui("hash", "#QA confira o login\nsair\n");
         assert!(text.contains("→ QA"));
         assert!(!text.contains("→ Diretor"));
+        let qa = run_ui("hash-qa", "#QA confira o login\n/chat QA\nsair\n");
+        assert!(qa.contains("você: #QA confira o login"));
+    }
+
+    #[test]
+    fn geral_sem_diretor_avisa_que_esta_desativado() {
+        let path = temp_config("diretor-off");
+        let mut config = TeamsConfig::default();
+        config.bot_mut("diretor").disabled = true;
+        config.save_file(&path).unwrap();
+        let mut out = Vec::new();
+        let code = run_with(
+            &args(&[]),
+            Cursor::new(b"ola\nsair\n".to_vec()),
+            &mut out,
+            &path,
+        );
+        assert_eq!(code, 0);
+        let text = String::from_utf8(out).unwrap();
+        assert!(text.contains("Diretor está desativado."));
+        assert!(!text.contains("→ Diretor"));
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    #[test]
+    fn mensagem_do_geral_aparece_no_chat_do_diretor() {
+        let text = run_ui("geral-diretor", "ola kaizen\n/chat Diretor\nsair\n");
+        assert!(text.contains("Diretor · "));
+        assert!(text.contains("você: ola kaizen"));
     }
 
     #[test]
