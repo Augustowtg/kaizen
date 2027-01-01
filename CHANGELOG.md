@@ -8,6 +8,10 @@ O trecho de cada versão é o texto da release no GitHub.
 
 ## [Unreleased]
 
+### Alterado
+
+- Cada PR aceito na `main` ganha a próxima tag e a release dessa tag. O commit da versão não cria outra tag.
+
 ## [0.1.1] - 2026-12-31
 
 ### Adicionado
