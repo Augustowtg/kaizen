@@ -8,6 +8,10 @@ O trecho de cada versão é o texto da release no GitHub.
 
 ## [Unreleased]
 
+### Alterado
+
+- A aba Chat do app e o `kaizen` no terminal seguem a tela do terraforme: linha de status, modo, `i` para escrever e a lista do Teams.
+
 ## [0.1.3] - 2027-01-01
 
 ### Alterado

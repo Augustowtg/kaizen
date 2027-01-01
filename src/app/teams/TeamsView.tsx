@@ -1,21 +1,29 @@
 import { useEffect, useState } from "react";
 import { AgentFeed } from "../../cli/AgentFeed";
 import { useAgent } from "../../cli/useAgent";
+import { useRunOptions } from "../../cli/useRunOptions";
 import { errorText } from "../../shared/format";
+import { TfInput } from "../chat/TfInput";
+import { terraMode } from "../chat/mode";
 import { onTeamsChanged, teams, type TeamBot, type TeamsState } from "./api";
 
 const GERAL = "geral";
 
-/** Aba Teams: à esquerda o Geral e os bots; à direita a conversa e o input. */
+/** Aba Teams no desenho do terraforme: lista à esquerda, conversa e input à direita. */
 export function TeamsView({ workspaceId }: { workspaceId: number }) {
   const [bots, setBots] = useState<TeamBot[]>([]);
   const [chat, setChat] = useState(GERAL);
   const [text, setText] = useState("");
+  const [insert, setInsert] = useState(false);
   const [state, setState] = useState<TeamsState | null>(null);
   const [error, setError] = useState<string | null>(null);
   const key = `teams:${chat}`;
   const agent = useAgent(workspaceId, key);
+  const run = useRunOptions();
   const current = chat === GERAL ? null : bots.find((b) => b.id === chat) ?? null;
+  const provider = current?.provider || run.agent?.label || "Claude";
+  const model = current?.model || run.modelName || "Modelo padrão";
+  const busy = !!state?.running;
 
   const load = () => {
     teams.bots().then(setBots).catch((e) => setError(errorText(e)));
@@ -32,9 +40,26 @@ export function TeamsView({ workspaceId }: { workspaceId: number }) {
     };
   }, [workspaceId]);
 
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "i" && !insert && !(e.target instanceof HTMLTextAreaElement && !e.target.readOnly)) {
+        e.preventDefault();
+        setInsert(true);
+      }
+      if (e.key === "Escape" && insert) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (busy) void teams.cancel(workspaceId);
+        setInsert(false);
+      }
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [insert, busy, workspaceId]);
+
   const send = async () => {
     const prompt = text.trim();
-    if (!prompt || state?.running) return;
+    if (!prompt || busy) return;
     setError(null);
     try {
       await teams.send(workspaceId, chat, prompt);
@@ -48,51 +73,48 @@ export function TeamsView({ workspaceId }: { workspaceId: number }) {
     <div className="teams">
       <aside className="teams-side" aria-label="Chats do time">
         <button className="teams-chat" aria-current={chat === GERAL} onClick={() => setChat(GERAL)}>
-          Geral
+          <span className="teams-dot">●</span> Geral
         </button>
-        {bots.map((bot) => (
-          <button key={bot.id} className={`teams-chat${bot.off ? " is-off" : ""}`} aria-current={chat === bot.id} onClick={() => setChat(bot.id)}>
-            {bot.name}
-            {bot.off ? " · off" : ""}
-          </button>
-        ))}
+        {bots
+          .filter((bot) => !bot.off)
+          .map((bot) => (
+            <button key={bot.id} className="teams-chat" aria-current={chat === bot.id} onClick={() => setChat(bot.id)}>
+              <span className="teams-dot">●</span> {bot.name}
+            </button>
+          ))}
+        <p className="teams-tokens">0 Tokens</p>
       </aside>
       <div className="teams-main">
-        <p className="provider-note">
-          {chat === GERAL
-            ? "A mensagem do Geral vai para o Diretor. Com #Nome, ela vai só a esse bot."
-            : `${current?.name ?? chat} · ${current?.role ?? ""}`}
+        <p className="tf-section">
+          {chat === GERAL ? "Geral" : current?.name ?? chat}
+          <span className="provider-note">
+            {chat === GERAL ? " · a mensagem vai para todos os bots" : ` · ${provider} · ${model}`}
+          </span>
         </p>
-        {state?.running && <p className="provider-note">{state.note ?? "O time está trabalhando."}</p>}
-        {(error || agent.error) && <p className="inline-error">{error ?? agent.error}</p>}
-        <AgentFeed messages={agent.messages} running={!!state?.running || agent.running} loading={agent.loading} empty="Escreva para o time." />
-        <div className="composer">
-          <textarea
-            rows={2}
-            value={text}
-            placeholder="Mensagem para o time"
-            disabled={!!state?.running}
-            onChange={(e) => setText(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey) {
-                e.preventDefault();
-                void send();
-              }
-            }}
-          />
-          <div className="composer-bar">
-            <div className="composer-actions">
-              {state?.running ? (
-                <button className="send-btn is-stop" onClick={() => teams.cancel(workspaceId).catch((e) => setError(errorText(e)))}>
-                  Parar
-                </button>
-              ) : (
-                <button className="send-btn" disabled={!text.trim()} onClick={() => void send()}>
-                  Enviar
-                </button>
-              )}
-            </div>
+        {agent.messages.length === 0 && !agent.loading ? (
+          <div className="tf-chat-empty">
+            <p className="tf-section">Chat</p>
+            <p>Converse com o {chat === GERAL ? "Diretor" : current?.name ?? chat}: i para escrever, Enter para enviar.</p>
           </div>
+        ) : (
+          <AgentFeed messages={agent.messages} running={busy || agent.running} loading={agent.loading} empty=" " />
+        )}
+        {busy && <p className="tf-activity">{state?.note ?? "O time está trabalhando."}</p>}
+        {(error || agent.error) && <p className="inline-error">{error ?? agent.error}</p>}
+        <TfInput
+          provider={chat === GERAL ? "Diretor" : provider}
+          model={model}
+          status={busy ? "Pensando" : "Ocioso"}
+          statusKind={busy ? "busy" : "idle"}
+          value={text}
+          insert={insert}
+          placeholder={insert ? "" : "Pressione i para escrever"}
+          disabled={busy}
+          onChange={setText}
+          onSubmit={() => void send()}
+        />
+        <div className="tf-badges">
+          <span className="tf-badge">Modo: {terraMode(run.mode)}</span>
         </div>
       </div>
     </div>

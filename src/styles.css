@@ -2732,6 +2732,15 @@ body.is-resizing-row {
   height: 100%;
   background: var(--bg);
   color: var(--text);
+  font-family: var(--mono);
+}
+.tf-workspace {
+  color: var(--muted);
+  padding: 4px 8px;
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .tf-nav {
   display: flex;
@@ -2772,13 +2781,11 @@ body.is-resizing-row {
 }
 .tf-body {
   display: grid;
-  grid-template-columns: 200px 1fr;
+  grid-template-columns: 1fr;
   min-height: 0;
-  margin: 8px;
-  border: 1px solid var(--line-strong);
-  border-radius: 10px;
+  margin: 0 8px;
   overflow: hidden;
-  background: var(--panel);
+  background: var(--bg);
 }
 .tf-side {
   border-right: 1px solid var(--line);
@@ -2924,4 +2931,95 @@ body.is-resizing-row {
 }
 .ws-item[aria-current="page"] .ws-name {
   color: var(--lavender);
+}
+.teams-side {
+  display: flex;
+  flex-direction: column;
+}
+.teams-dot {
+  color: var(--faint);
+  margin-right: 6px;
+}
+.teams-tokens {
+  margin-top: auto;
+  color: var(--faint);
+  padding: 8px;
+}
+.tf-chat,
+.teams-main {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+}
+.tf-chat .feed {
+  flex: 1;
+}
+.tf-chat-empty {
+  flex: 1;
+  padding: 8px 12px;
+  color: var(--muted);
+}
+.tf-section {
+  color: var(--accent);
+  font-weight: 700;
+  margin: 0 0 4px;
+}
+.tf-activity {
+  margin: 0;
+  padding: 2px 12px;
+  color: var(--lavender);
+}
+.tf-input {
+  margin: 6px 8px 0;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--bg);
+}
+.tf-input.is-insert {
+  border-color: var(--accent);
+}
+.tf-input-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 8px;
+  border-bottom: 1px solid var(--line);
+}
+.tf-pill {
+  background: var(--hover);
+  color: var(--lavender);
+  font-weight: 700;
+  padding: 0 6px;
+  border-radius: 4px;
+}
+.tf-status {
+  margin-left: auto;
+}
+.tf-status.is-idle { color: var(--ok); }
+.tf-status.is-busy { color: var(--accent); }
+.tf-status.is-off { color: var(--muted); }
+.tf-status.is-err { color: var(--err); }
+.tf-input textarea {
+  width: 100%;
+  resize: none;
+  border: 0;
+  background: transparent;
+  padding: 6px 8px;
+  min-height: 64px;
+}
+.tf-badges {
+  display: flex;
+  gap: 8px;
+  padding: 6px 10px 8px;
+}
+.tf-badge {
+  color: var(--ok);
+  font-weight: 700;
+}
+.tf-orch {
+  display: grid;
+  grid-template-columns: minmax(280px, 360px) 1fr;
+  min-height: 0;
+  flex: 1;
 }
