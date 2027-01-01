@@ -8,6 +8,10 @@ O trecho de cada versão é o texto da release no GitHub.
 
 ## [Unreleased]
 
+## [0.1.5] - 2027-01-01
+
+Atualização da main.
+
 ## [0.1.4] - 2027-01-01
 
 ### Alterado
