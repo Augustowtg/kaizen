@@ -8,6 +8,8 @@ O trecho de cada versão é o texto da release no GitHub.
 
 ## [Unreleased]
 
+## [0.1.3] - 2027-01-01
+
 ### Alterado
 
 - A interface do app segue as abas e o tema Catppuccin Mocha do terraforme: Chat, Teams, Terminal, Docs, Consumo, Extensões, Orquestrador e Configurações.
