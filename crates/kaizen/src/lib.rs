@@ -485,8 +485,14 @@ mod tests {
         let chat = crate::tui::render_chat();
         assert!(chat.contains("Chat"));
         assert!(chat.contains("Teams"));
+        assert!(chat.contains("Consumo"));
+        assert!(chat.contains("Configurações"));
         assert!(chat.contains("Sair"));
-        assert!(chat.contains("Converse com o Claude"));
+        assert!(!chat.contains("Terminal"));
+        assert!(!chat.contains("Docs"));
+        assert!(!chat.contains("Extensões"));
+        assert!(!chat.contains("Orquestrador"));
+        assert!(chat.contains("Converse com o"));
         assert!(chat.contains("Modelo padrão"));
         assert!(chat.contains("Ocioso"));
         assert!(chat.contains("Pressione i para escrever"));

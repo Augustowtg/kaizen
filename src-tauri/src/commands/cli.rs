@@ -6,7 +6,7 @@ use terra_cli::models;
 use terra_cli::providers_facade;
 use terra_cli::usage_facade;
 use terra_engine::runner::{self, Runner};
-use terra_engine::usage::{SavedQuota, Store, Summary, Window};
+use terra_engine::usage::{DailyReport, SavedQuota, Store, Summary, Window};
 use terra_base::db::Db;
 use terra_base::error::{AppError, AppResult};
 
@@ -99,6 +99,18 @@ pub fn usage_summary(db: State<Db>, store: State<Store>, workspace_id: i64) -> A
 #[tauri::command]
 pub fn usage_window(store: State<Store>, agent: String, minutes: u32, resets_at: Option<String>) -> AppResult<u64> {
     store.in_window(&agent, minutes, resets_at.as_deref())
+}
+
+/// Tokens por dia da conta e do workspace, lidos do mesmo banco de uso.
+#[tauri::command]
+pub fn usage_daily(
+    db: State<Db>,
+    store: State<Store>,
+    workspace_id: i64,
+    days: Option<u32>,
+    day: Option<String>,
+) -> AppResult<DailyReport> {
+    store.daily(&db.conn(), workspace_id, days.unwrap_or(14), day.as_deref())
 }
 
 /// Comandos de `/` que o chat oferece.

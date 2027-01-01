@@ -5,59 +5,29 @@ import { FolderOpen } from "lucide-react";
 import { workspaces as api } from "./app/api";
 import { ChatView } from "./app/chat/ChatView";
 import { HELP_NORMAL } from "./app/chat/mode";
-import { DocsView } from "./app/docs/DocsView";
-import { ConfigMenu } from "./app/settings/ConfigMenu";
-import { TokensPane } from "./app/settings/TokensPane";
-import { UsagePane } from "./app/settings/UsagePane";
-import { PluginsPane, SkillsPane } from "./app/settings/ExtensionsPane";
-import { EditorExtensionsPane } from "./app/settings/EditorExtensionsPane";
+import { ConfigView } from "./app/settings/ConfigView";
+import { ConsumoView } from "./app/usage/ConsumoView";
 import { TeamsView } from "./app/teams/TeamsView";
-import { TodoPanel } from "./app/todo/TodoPanel";
-import { CodeView } from "./app/code/CodeView";
-import { FileTree } from "./app/code/FileTree";
-import { TasksView } from "./app/tasks/TasksView";
-import { useTaskKeys } from "./app/tasks/useTaskKeys";
-import { useTaskExecutor } from "./engine/useTaskExecutor";
-import type { Workspace } from "./app/types";
-import { useCodeMode } from "./app/code/useCodeMode";
-import { useAgent } from "./cli/useAgent";
-import { useRunOptions } from "./cli/useRunOptions";
 import { useAppUpdate } from "./app/update/useAppUpdate";
 import { MarkdownEditor } from "./shared/MarkdownEditor";
 import { errorText } from "./shared/format";
+import type { Workspace } from "./app/types";
 
-type TabId =
-  | "chat"
-  | "teams"
-  | "terminal"
-  | "docs"
-  | "update"
-  | "usage"
-  | "extensions"
-  | "orchestrator"
-  | "config";
+type TabId = "chat" | "teams" | "update" | "usage" | "config";
 
 const TABS: { id: TabId; title: string }[] = [
   { id: "chat", title: "Chat" },
   { id: "teams", title: "Teams" },
-  { id: "terminal", title: "Terminal" },
-  { id: "docs", title: "Docs" },
   { id: "update", title: "Atualização" },
   { id: "usage", title: "Consumo" },
-  { id: "extensions", title: "Extensões" },
-  { id: "orchestrator", title: "Orquestrador" },
   { id: "config", title: "Configurações" },
 ];
 
 const HELP: Record<TabId, string> = {
   chat: HELP_NORMAL,
   teams: "i escrever · Tab trocar aba · Esc ir para Sair",
-  terminal: "Tab trocar aba · Esc ir para Sair",
-  docs: "Tab trocar aba · Esc ir para Sair",
   update: "Tab trocar aba · Esc ir para Sair",
-  usage: "Tab trocar aba · Esc ir para Sair",
-  extensions: "Tab trocar aba · Esc ir para Sair",
-  orchestrator: "Tab trocar aba · Esc ir para Sair",
+  usage: "clique num dia: horas · r atualizar · Tab trocar aba · Esc ir para Sair",
   config: "Tab trocar aba · Esc ir para Sair",
 };
 
@@ -68,7 +38,6 @@ export default function App() {
   const [tab, setTab] = useState<TabId>("chat");
   const [quitAsk, setQuitAsk] = useState(false);
   const [help, setHelp] = useState(HELP_NORMAL);
-  const code = useCodeMode(activeId);
   const updater = useAppUpdate();
 
   useEffect(() => {
@@ -87,14 +56,14 @@ export default function App() {
     setError(null);
     try {
       const path = await open({ directory: true, multiple: false, title: "Abrir pasta como workspace" });
-      if (typeof path !== "string" || !(await code.leave())) return;
+      if (typeof path !== "string") return;
       const w = await api.open(path);
       upsert(w);
       setActiveId(w.id);
     } catch (e) {
       setError(errorText(e));
     }
-  }, [code.leave]);
+  }, []);
 
   const visibleTabs = useMemo(
     () => TABS.filter((t) => t.id !== "update" || !!updater.update),
@@ -177,7 +146,7 @@ export default function App() {
               </button>
             </div>
           ) : (
-            <TabBody tab={tab} workspace={active} code={code} updater={updater} onTab={setTab} onHelp={setHelp} />
+            <TabBody tab={tab} workspace={active} updater={updater} onHelp={setHelp} />
           )}
         </main>
       </div>
@@ -204,34 +173,16 @@ export default function App() {
 function TabBody({
   tab,
   workspace,
-  code,
   updater,
-  onTab,
   onHelp,
 }: {
   tab: TabId;
   workspace: Workspace;
-  code: ReturnType<typeof useCodeMode>;
   updater: ReturnType<typeof useAppUpdate>;
-  onTab: (tab: TabId) => void;
   onHelp: (help: string) => void;
 }) {
-  const taskKeys = useTaskKeys(workspace.id);
-  const executor = useTaskExecutor(workspace.id, tab === "orchestrator" || tab === "chat");
-
   if (tab === "chat") return <ChatView workspace={workspace} onHelp={onHelp} />;
   if (tab === "teams") return <TeamsView workspaceId={workspace.id} />;
-  if (tab === "terminal") {
-    return (
-      <div className="docs-view">
-        <aside className="docs-list">
-          <FileTree key={workspace.id} workspaceId={workspace.id} selected={code.file} onOpen={code.openFile} />
-        </aside>
-        <CodeView key={workspace.id} workspaceId={workspace.id} file={code.file} onDirty={code.setDirty} />
-      </div>
-    );
-  }
-  if (tab === "docs") return <DocsView workspaceId={workspace.id} />;
   if (tab === "update") {
     return (
       <div className="config-pane">
@@ -246,55 +197,6 @@ function TabBody({
       </div>
     );
   }
-  if (tab === "usage") {
-    return (
-      <div className="config-pane">
-        <UsagePane />
-        <TokensPane workspace={workspace} />
-      </div>
-    );
-  }
-  if (tab === "extensions") {
-    return (
-      <div className="config-pane">
-        <PluginsPane />
-        <SkillsPane />
-        <EditorExtensionsPane />
-      </div>
-    );
-  }
-  if (tab === "orchestrator") {
-    const keys = taskKeys;
-    return (
-      <div className="tf-orch">
-        <OrchTodos workspace={workspace} />
-        {keys.length === 0 ? (
-          <p className="code-empty">{executor.state?.running.length ? "Há tarefas rodando." : "Nenhuma tarefa em execução."}</p>
-        ) : (
-          <TasksView workspaceId={workspace.id} keys={keys} running={executor.state?.running ?? []} onClose={() => {}} />
-        )}
-      </div>
-    );
-  }
-  return <ConfigMenu inline initial="provider" workspace={workspace} onClose={() => onTab("chat")} onUsage={() => onTab("usage")} />;
-}
-
-function OrchTodos({ workspace }: { workspace: Workspace }) {
-  const agent = useAgent(workspace.id);
-  const run = useRunOptions();
-  const missing = run.agent?.installed ? null : `${run.agent?.label ?? "Agente"} não encontrado no PATH`;
-  const blocked = agent.running ? "O chat está trabalhando." : missing;
-  return (
-    <TodoPanel
-      workspaceId={workspace.id}
-      startBlocked={blocked}
-      takeOverBlocked={blocked}
-      onStart={async (id) => {
-        if (run.agent) await agent.startTask(id, run.agent.id, { ...run.options(), instructions: undefined, splitter: undefined });
-      }}
-      onTakeOver={async (id) => {
-        if (run.agent) await agent.takeOver(id, run.agent.id, { ...run.options(), instructions: undefined, splitter: undefined });
-      }}
-    />
-  );
+  if (tab === "usage") return <ConsumoView workspace={workspace} />;
+  return <ConfigView workspace={workspace} />;
 }

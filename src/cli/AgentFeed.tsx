@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import type { AgentEvent, AgentMessage } from "./types";
 import { QuestionCard, type QuestionEvent } from "./QuestionCard";
+import { MarkdownBody } from "../app/chat/MarkdownBody";
 
 type ToolResult = Extract<AgentEvent, { kind: "tool_result" }>;
 
@@ -32,6 +33,8 @@ interface Props {
   intro?: string;
   /** Texto do histórico vazio. Ausente = o convite para escrever no input. */
   empty?: string;
+  /** Desenho do terraforme: caixas, markdown e linhas de ferramenta. */
+  terra?: boolean;
 }
 
 interface QuestionGroup {
@@ -41,7 +44,7 @@ interface QuestionGroup {
 }
 
 /** O que o agente está fazendo: histórico de mensagens, ferramentas e resultados. */
-export function AgentFeed({ messages, running, loading, onUnblock, onAnswer, intro, empty }: Props) {
+export function AgentFeed({ messages, running, loading, onUnblock, onAnswer, intro, empty, terra }: Props) {
   const scroller = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
 
@@ -99,7 +102,7 @@ export function AgentFeed({ messages, running, loading, onUnblock, onAnswer, int
   };
 
   return (
-    <div className="feed" ref={scroller} onScroll={onScroll}>
+    <div className={`feed${terra ? " is-terra" : ""}`} ref={scroller} onScroll={onScroll}>
       {!loading && messages.length === 0 && (
         <div className="feed-empty">
           {empty ? (
@@ -134,6 +137,7 @@ export function AgentFeed({ messages, running, loading, onUnblock, onAnswer, int
           event={m.event}
           results={results}
           onUnblock={!running && m.id === lastResultId ? onUnblock : undefined}
+          terra={terra}
         />
         );
       })}
@@ -149,7 +153,15 @@ export function AgentFeed({ messages, running, loading, onUnblock, onAnswer, int
 /** Início dos pedidos que o executor manda (`prompt` em `task_executor.rs`); o segundo é o antigo, de históricos salvos. */
 const EXECUTOR_PREFIXES = ["[Executor do Terra]", "[Task-executor do Terra]"];
 
-function Request({ who, text }: { who: string; text: string }) {
+function Request({ who, text, terra }: { who: string; text: string; terra?: boolean }) {
+  if (terra) {
+    return (
+      <div className="tf-msg tf-msg-user">
+        <span className="tf-msg-mark">›</span>
+        <div className="tf-msg-body">{text}</div>
+      </div>
+    );
+  }
   return (
     <div className="entry entry-user">
       <span className="entry-who">{who}</span>
@@ -163,24 +175,39 @@ function Entry({
   event: e,
   results,
   onUnblock,
+  terra,
 }: {
   /** CLI que gerou o evento. */
   agent: string;
   event: AgentEvent;
   results: Map<string, ToolResult>;
   onUnblock?: () => void;
+  terra?: boolean;
 }) {
   switch (e.kind) {
     case "user":
-      return <Request who={EXECUTOR_PREFIXES.some((p) => e.text.startsWith(p)) ? "terra" : "você"} text={e.text} />;
-    case "text":
       return (
+        <Request
+          who={EXECUTOR_PREFIXES.some((p) => e.text.startsWith(p)) ? "terra" : "você"}
+          text={e.text}
+          terra={terra}
+        />
+      );
+    case "text":
+      return terra ? (
+        <div className="tf-msg tf-msg-agent">
+          <span className="tf-msg-mark">⏺</span>
+          <MarkdownBody text={e.text} />
+        </div>
+      ) : (
         <div className="entry entry-agent">
           <div className="entry-body">{e.text}</div>
         </div>
       );
     case "thinking":
-      return (
+      return terra ? (
+        <div className="tf-step">Pensando...</div>
+      ) : (
         <details className="entry entry-thinking">
           <summary>
             <ChevronRight size={14} className="chev" /> raciocínio
@@ -189,7 +216,7 @@ function Entry({
         </details>
       );
     case "tool_use":
-      return <Tool name={e.name} input={e.input} result={results.get(e.id)} />;
+      return terra ? <TerraTool name={e.name} input={e.input} result={results.get(e.id)} /> : <Tool name={e.name} input={e.input} result={results.get(e.id)} />;
     case "splitter":
       return (
         <div className="entry-meta entry-splitter">
@@ -253,6 +280,30 @@ function summary(input: unknown): string {
   const i = input as Record<string, unknown>;
   const pick = i.description ?? i.command ?? i.file_path ?? i.pattern ?? i.path ?? i.url ?? i.prompt;
   return typeof pick === "string" ? pick.split("\n")[0] : "";
+}
+
+function toolIcon(name: string): string {
+  const n = name.toLowerCase();
+  if (n.startsWith("mcp__")) return "🔌";
+  if (["bash", "shell", "command", "terminal"].some((w) => n.includes(w))) return "💻";
+  if (["agent", "task"].some((w) => n.includes(w))) return "🤖";
+  if (["web", "fetch", "url"].some((w) => n.includes(w))) return "🌐";
+  if (["edit", "write", "patch", "replace"].some((w) => n.includes(w))) return "📝";
+  if (["grep", "glob", "search", "find", "list"].some((w) => n.includes(w))) return "🔍";
+  if (["read", "view"].some((w) => n.includes(w))) return "📄";
+  if (n.includes("todo")) return "📋";
+  return "🔧";
+}
+
+function TerraTool({ name, input, result }: { name: string; input: unknown; result?: ToolResult }) {
+  const detail = summary(input);
+  return (
+    <div className={`tf-step${result?.isError ? " is-error" : ""}`}>
+      ├─ {toolIcon(name)} <strong>{name}</strong>
+      {detail ? `(${detail})` : ""}
+      {result && <span className="tf-step-out"> {result.isError ? "erro" : "ok"}</span>}
+    </div>
+  );
 }
 
 function Tool({ name, input, result }: { name: string; input: unknown; result?: ToolResult }) {

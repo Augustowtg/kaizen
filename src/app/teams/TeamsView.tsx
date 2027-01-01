@@ -1,10 +1,13 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { AgentFeed } from "../../cli/AgentFeed";
 import { useAgent } from "../../cli/useAgent";
 import { useRunOptions } from "../../cli/useRunOptions";
 import { errorText } from "../../shared/format";
 import { TfInput } from "../chat/TfInput";
+import { contextMeter, usageMeter } from "../chat/meters";
 import { terraMode } from "../chat/mode";
+import { useSettings } from "../settings/SettingsContext";
+import { useQuota, useSummary } from "../usage/useUsage";
 import { onTeamsChanged, teams, type TeamBot, type TeamsState } from "./api";
 
 const GERAL = "geral";
@@ -20,10 +23,14 @@ export function TeamsView({ workspaceId }: { workspaceId: number }) {
   const key = `teams:${chat}`;
   const agent = useAgent(workspaceId, key);
   const run = useRunOptions();
+  const { settings } = useSettings();
   const current = chat === GERAL ? null : bots.find((b) => b.id === chat) ?? null;
   const provider = current?.provider || run.agent?.label || "Claude";
   const model = current?.model || run.modelName || "Modelo padrão";
   const busy = !!state?.running;
+  const quota = useQuota(run.agent?.id);
+  const summary = useSummary(workspaceId);
+  const sessionTokens = useMemo(() => summary?.session.reduce((n, s) => n + s.tokens, 0) ?? 0, [summary]);
 
   const load = () => {
     teams.bots().then(setBots).catch((e) => setError(errorText(e)));
@@ -42,7 +49,7 @@ export function TeamsView({ workspaceId }: { workspaceId: number }) {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "i" && !insert && !(e.target instanceof HTMLTextAreaElement && !e.target.readOnly)) {
+      if ((e.key === "i" || e.key === "I") && !insert && !(e.target instanceof HTMLTextAreaElement && !e.target.readOnly)) {
         e.preventDefault();
         setInsert(true);
       }
@@ -82,7 +89,7 @@ export function TeamsView({ workspaceId }: { workspaceId: number }) {
               <span className="teams-dot">●</span> {bot.name}
             </button>
           ))}
-        <p className="teams-tokens">0 Tokens</p>
+        <p className="teams-tokens">{sessionTokens} Tokens</p>
       </aside>
       <div className="teams-main">
         <p className="tf-section">
@@ -97,7 +104,7 @@ export function TeamsView({ workspaceId }: { workspaceId: number }) {
             <p>Converse com o {chat === GERAL ? "Diretor" : current?.name ?? chat}: i para escrever, Enter para enviar.</p>
           </div>
         ) : (
-          <AgentFeed messages={agent.messages} running={busy || agent.running} loading={agent.loading} empty=" " />
+          <AgentFeed messages={agent.messages} running={busy || agent.running} loading={agent.loading} empty=" " terra />
         )}
         {busy && <p className="tf-activity">{state?.note ?? "O time está trabalhando."}</p>}
         {(error || agent.error) && <p className="inline-error">{error ?? agent.error}</p>}
@@ -110,6 +117,9 @@ export function TeamsView({ workspaceId }: { workspaceId: number }) {
           insert={insert}
           placeholder={insert ? "" : "Pressione i para escrever"}
           disabled={busy}
+          workspaceId={workspaceId}
+          context={contextMeter(sessionTokens, settings.context)}
+          usage={usageMeter(quota.windows, settings.usage)}
           onChange={setText}
           onSubmit={() => void send()}
         />

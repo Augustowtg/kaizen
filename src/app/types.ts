@@ -76,6 +76,22 @@ export interface Settings {
   maxTasks?: number | null;
   /** Bots da aba Teams. */
   teams?: Record<string, { provider: string | null; model: string | null; disabled: boolean | null }>;
+  /** Barra de contexto do chat. Ausente = o padrão do terraforme (oculta). */
+  context?: ContextSettings;
+  /** Barra de consumo da sessão e o total. */
+  usage?: UsageDisplay;
+}
+
+export interface ContextSettings {
+  visible: boolean;
+  autoCompact: boolean;
+  limit: number | null;
+  compactAt: number;
+}
+
+export interface UsageDisplay {
+  visible: boolean;
+  totalVisible: boolean;
 }
 
 /** Time de agentes: os Default do Terra e os criados pelo usuário. */
