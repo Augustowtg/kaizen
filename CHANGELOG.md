@@ -8,6 +8,8 @@ O trecho de cada versão é o texto da release no GitHub.
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-31
+
 ### Adicionado
 
 - Chat Teams na CLI `kaizen`: Geral, bots, troca de conversa e a config de cada bot (ativo, provedor e modelo). Enviar um pedido ainda não chama o modelo.

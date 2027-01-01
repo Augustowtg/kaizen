@@ -1924,7 +1924,7 @@ dependencies = [
 
 [[package]]
 name = "kaizen"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "serde_json",
  "terra-cli",
@@ -3966,7 +3966,7 @@ dependencies = [
 
 [[package]]
 name = "terra"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "rusqlite",
  "serde",
@@ -3985,7 +3985,7 @@ dependencies = [
 
 [[package]]
 name = "terra-agente"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -3993,11 +3993,11 @@ dependencies = [
 
 [[package]]
 name = "terra-api"
-version = "0.1.0"
+version = "0.1.1"
 
 [[package]]
 name = "terra-base"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "rusqlite",
  "serde",
@@ -4006,7 +4006,7 @@ dependencies = [
 
 [[package]]
 name = "terra-cli"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -4017,7 +4017,7 @@ dependencies = [
 
 [[package]]
 name = "terra-engine"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "ignore",
  "portable-pty",
