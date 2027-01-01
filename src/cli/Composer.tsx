@@ -3,6 +3,7 @@ import { ArrowUp, RotateCcw, Square } from "lucide-react";
 import type { RunOptions } from "./types";
 import { modeLabel } from "./permissions";
 import { useRunOptions } from "./useRunOptions";
+import { slash, slashName, type SlashCommand } from "./slash";
 
 interface Props {
   running: boolean;
@@ -14,6 +15,8 @@ interface Props {
   placeholder?: string;
   /** Guarda o texto não enviado enquanto o input está fora da tela. */
   draftKey?: string;
+  onUsage?: () => void;
+  onLogin?: () => void;
 }
 
 /** Textos não enviados, por `draftKey`. */
@@ -28,6 +31,8 @@ export function Composer({
   canReset,
   placeholder = "O que o agente deve fazer?",
   draftKey,
+  onUsage,
+  onLogin,
 }: Props) {
   const { agent, modelName, effort, mode, chosen, options, setMode } = useRunOptions();
   const [text, setDraft] = useState(() => (draftKey && drafts.get(draftKey)) || "");
@@ -36,9 +41,21 @@ export function Composer({
     setDraft(value);
   };
   const [sending, setSending] = useState(false);
+  const [commands, setCommands] = useState<SlashCommand[]>([]);
+  const [slashAt, setSlashAt] = useState(0);
   const area = useRef<HTMLTextAreaElement>(null);
+  const slashOpen = text.trimStart().startsWith("/") && !text.trim().includes(" ");
 
   const blocked = !agent || !agent.installed;
+
+  useEffect(() => {
+    if (!slashOpen) {
+      setCommands([]);
+      return;
+    }
+    slash.list(text.trim()).then(setCommands).catch(() => setCommands([]));
+    setSlashAt(0);
+  }, [slashOpen, text]);
 
   useEffect(() => {
     const el = area.current;
@@ -47,9 +64,32 @@ export function Composer({
     el.style.height = `${Math.min(el.scrollHeight, 220)}px`;
   }, [text]);
 
+  const runSlash = async (name: string) => {
+    if (name === "clear") {
+      onReset?.();
+      setText("");
+      return true;
+    }
+    if (name === "usage") {
+      onUsage?.();
+      window.dispatchEvent(new CustomEvent("kaizen:tab", { detail: "usage" }));
+      setText("");
+      return true;
+    }
+    if (name === "login" || name === "model") {
+      onLogin?.();
+      window.dispatchEvent(new CustomEvent("kaizen:tab", { detail: "config" }));
+      setText("");
+      return true;
+    }
+    return false;
+  };
+
   const submit = async () => {
     const prompt = text.trim();
     if (!prompt || running || sending || blocked) return;
+    const name = slashName(prompt);
+    if (name && (await runSlash(name))) return;
     setSending(true);
     try {
       await onSend(agent.id, prompt, options());
@@ -72,12 +112,31 @@ export function Composer({
         disabled={blocked}
         onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => {
+          if (slashOpen && commands.length > 0 && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
+            e.preventDefault();
+            setSlashAt((i) => (e.key === "ArrowDown" ? (i + 1) % commands.length : (i + commands.length - 1) % commands.length));
+            return;
+          }
           if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
             e.preventDefault();
+            if (slashOpen && commands[slashAt]) {
+              void runSlash(commands[slashAt].name);
+              return;
+            }
             submit();
           }
         }}
       />
+      {slashOpen && commands.length > 0 && (
+        <div className="slash-list" role="listbox" aria-label="Comandos">
+          {commands.map((c, i) => (
+            <button key={c.name} className="slash-item" aria-selected={i === slashAt} onClick={() => void runSlash(c.name)}>
+              <strong>/{c.name}</strong>
+              <span>{c.description}</span>
+            </button>
+          ))}
+        </div>
+      )}
       <div className="composer-bar">
         {agent && (
           <span className="composer-effort" title="Provedor, modelo e esforço (muda em Config)">

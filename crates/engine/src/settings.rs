@@ -29,6 +29,18 @@ pub struct Settings {
     pub memory_limit_mb: Option<u64>,
     /// Quantas tasks o executor roda ao mesmo tempo em cada workspace. `None` = uma.
     pub max_tasks: Option<u32>,
+    /// Bots da aba Teams: provedor, modelo e se cada um está ativo.
+    pub teams: BTreeMap<String, TeamsBot>,
+}
+
+/// Escolha de um bot da aba Teams. Campo vazio = o padrão do input.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct TeamsBot {
+    pub provider: Option<String>,
+    pub model: Option<String>,
+    /// `None` = o padrão do bot (Segurança, Tester e Deployment começam desligados).
+    pub disabled: Option<bool>,
 }
 
 /// Máximo de tasks simultâneas que dá para configurar.

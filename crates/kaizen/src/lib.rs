@@ -21,6 +21,8 @@ kaizen — CLI do Kaizen
 Uso:
   kaizen            abre o chat Teams (Geral, bots e input)
   kaizen version    mostra a versão
+  kaizen status     mostra o login de cada provedor
+  kaizen comandos   lista os comandos de /
 ";
 
 const UNIMPLEMENTED: &str = "A execução do pedido ainda não está implementada.";
@@ -31,6 +33,8 @@ const COMMANDS: &str = "Comandos: /chat <nome> · /proximo · /anterior · /conf
 pub enum Command {
     Version,
     Help,
+    Status,
+    Slash,
     Interactive,
     Unknown(String),
 }
@@ -40,6 +44,8 @@ pub fn parse(args: &[String]) -> Command {
         [] => Command::Interactive,
         [flag] if flag == "version" || flag == "--version" || flag == "-V" => Command::Version,
         [flag] if flag == "help" || flag == "--help" || flag == "-h" => Command::Help,
+        [flag] if flag == "status" => Command::Status,
+        [flag] if flag == "comandos" || flag == "commands" => Command::Slash,
         [other, ..] => Command::Unknown(other.clone()),
     }
 }
@@ -63,6 +69,23 @@ pub fn run_with<R: BufRead, W: Write>(
         }
         Command::Help => {
             let _ = write!(output, "{HELP}");
+            0
+        }
+        Command::Status => {
+            for row in login_facade::all() {
+                let state = match row.logged_in {
+                    Some(true) => "autenticado",
+                    Some(false) => "sem login",
+                    None => "login desconhecido",
+                };
+                let _ = writeln!(output, "{} · {state} · {}", row.provider, row.detail);
+            }
+            0
+        }
+        Command::Slash => {
+            for cmd in terra_cli::slash::catalog() {
+                let _ = writeln!(output, "/{}  {}", cmd.name, cmd.description);
+            }
             0
         }
         Command::Unknown(cmd) => {
@@ -430,6 +453,8 @@ mod tests {
         assert_eq!(parse(&args(&[])), Command::Interactive);
         assert_eq!(parse(&args(&["version"])), Command::Version);
         assert_eq!(parse(&args(&["help"])), Command::Help);
+        assert_eq!(parse(&args(&["status"])), Command::Status);
+        assert_eq!(parse(&args(&["comandos"])), Command::Slash);
         assert_eq!(parse(&args(&["nada"])), Command::Unknown("nada".into()));
     }
 

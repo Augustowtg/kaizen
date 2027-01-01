@@ -74,6 +74,8 @@ export interface Settings {
   memoryLimitMb?: number | null;
   /** Quantas tasks o Executar sozinho roda ao mesmo tempo. `null` = uma. */
   maxTasks?: number | null;
+  /** Bots da aba Teams. */
+  teams?: Record<string, { provider: string | null; model: string | null; disabled: boolean | null }>;
 }
 
 /** Time de agentes: os Default do Terra e os criados pelo usuário. */

@@ -85,13 +85,14 @@ pub fn list(conn: &Connection, workspace_id: i64, task: Option<&str>) -> AppResu
 }
 
 /// Tarefas que o executor rodou na conversa atual, na ordem em que começaram.
+/// As chaves `teams:` da aba Teams ficam de fora: elas não são tarefas do executor.
 pub fn task_keys(conn: &Connection, workspace_id: i64) -> AppResult<Vec<String>> {
     let mut stmt = conn.prepare(
         "SELECT task_key FROM agent_messages WHERE workspace_id = ?1 AND task_key IS NOT NULL
          GROUP BY task_key ORDER BY MIN(id)",
     )?;
-    let rows = stmt.query_map([workspace_id], |r| r.get(0))?.collect::<Result<_, _>>()?;
-    Ok(rows)
+    let rows = stmt.query_map([workspace_id], |r| r.get::<_, String>(0))?.collect::<Result<Vec<_>, _>>()?;
+    Ok(rows.into_iter().filter(|k| !k.starts_with(terra_agente::teams::KEY_PREFIX)).collect())
 }
 
 /// Tarefas em andamento cuja última execução não chegou ao fim (workspace, chave): o app fechou no meio.

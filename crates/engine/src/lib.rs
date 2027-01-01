@@ -12,6 +12,7 @@ pub mod settings;
 pub mod skills;
 pub mod splitter;
 pub mod tasks;
+pub mod teams;
 pub mod terminal;
 pub mod todo;
 pub mod update;

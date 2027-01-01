@@ -1,20 +1,23 @@
-/* Terra — tema escuro, tons de terra. */
+/* Kaizen — tema Catppuccin Mocha, o mesmo do terraforme. */
 :root {
-  --bg: #12110f;
-  --panel: #181614;
-  --raised: #201d1a;
-  --hover: #29251f;
-  --line: #2c2823;
-  --line-strong: #3a352e;
-  --text: #ebe5dc;
-  --muted: #a1978b;
-  --faint: #6f675d;
-  --accent: #d0693f;
-  --accent-hover: #dd7a50;
-  --accent-ink: #1b0e08;
-  --ok: #8aac72;
-  --warn: #d8a648;
-  --err: #e0645a;
+  --bg: #1e1e2e;
+  --panel: #181825;
+  --raised: #313244;
+  --hover: #45475a;
+  --line: #313244;
+  --line-strong: #45475a;
+  --text: #cdd6f4;
+  --muted: #a6adc8;
+  --faint: #6c7086;
+  --accent: #cba6f7;
+  --accent-hover: #b4befe;
+  --accent-ink: #1e1e2e;
+  --ok: #a6e3a1;
+  --warn: #f9e2af;
+  --err: #f38ba8;
+  --peach: #fab387;
+  --lavender: #b4befe;
+  --user-border: #9e2a4f;
 
   --font: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Ubuntu", sans-serif;
   --mono: "Cascadia Code", "Cascadia Mono", "JetBrains Mono", Consolas, ui-monospace, monospace;
@@ -2720,4 +2723,205 @@ body.is-resizing-row {
 }
 .update-foot .btn-primary:disabled {
   opacity: 0.6;
+}
+
+/* ---------- terraforme: barra de abas, conteúdo e rodapé ---------- */
+.tf-shell {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+}
+.tf-nav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 8px 0;
+  padding: 6px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--panel);
+  min-width: 0;
+}
+.tf-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-width: 0;
+  flex: 1;
+}
+.tf-tab {
+  padding: 4px 10px;
+  border-radius: 6px;
+  color: var(--muted);
+}
+.tf-tab[aria-selected="true"] {
+  background: var(--hover);
+  color: var(--lavender);
+  font-weight: 700;
+}
+.tf-tab[aria-selected="true"]::before {
+  content: "▌";
+  margin-right: 4px;
+}
+.tf-quit {
+  color: var(--err);
+  font-weight: 700;
+  padding: 4px 10px;
+}
+.tf-body {
+  display: grid;
+  grid-template-columns: 200px 1fr;
+  min-height: 0;
+  margin: 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--panel);
+}
+.tf-side {
+  border-right: 1px solid var(--line);
+  min-height: 0;
+  overflow: auto;
+  padding: 8px;
+}
+.tf-main {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.tf-foot {
+  padding: 4px 14px 8px;
+  color: var(--faint);
+  font-size: 12px;
+}
+.tf-confirm {
+  position: fixed;
+  inset: 0;
+  background: #11111bcc;
+  display: grid;
+  place-items: center;
+  z-index: 20;
+}
+.tf-confirm-box {
+  background: var(--panel);
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  padding: 16px 18px;
+  min-width: 280px;
+}
+.tf-confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 12px;
+}
+.tf-yes {
+  background: var(--ok);
+  color: var(--accent-ink);
+  font-weight: 700;
+  padding: 4px 12px;
+  border-radius: 6px;
+}
+.tf-no {
+  background: var(--err);
+  color: var(--accent-ink);
+  font-weight: 700;
+  padding: 4px 12px;
+  border-radius: 6px;
+}
+.teams {
+  display: grid;
+  grid-template-columns: 220px 1fr;
+  min-height: 0;
+  flex: 1;
+}
+.teams-side {
+  border-right: 1px solid var(--line);
+  overflow: auto;
+  padding: 8px;
+}
+.teams-chat {
+  display: flex;
+  width: 100%;
+  text-align: left;
+  padding: 6px 8px;
+  border-radius: 6px;
+  color: var(--muted);
+}
+.teams-chat[aria-current="true"] {
+  background: var(--hover);
+  color: var(--lavender);
+  font-weight: 700;
+}
+.teams-chat[aria-current="true"]::before {
+  content: "▌";
+  margin-right: 6px;
+}
+.teams-chat.is-off {
+  color: var(--faint);
+}
+.teams-main {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.docs-view {
+  display: grid;
+  grid-template-columns: 240px 1fr;
+  min-height: 0;
+  flex: 1;
+}
+.docs-list {
+  border-right: 1px solid var(--line);
+  overflow: auto;
+  padding: 8px;
+}
+.docs-item {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 4px 6px;
+  color: var(--muted);
+}
+.docs-item[aria-current="true"] {
+  color: var(--lavender);
+  background: var(--hover);
+}
+.slash-list {
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--raised);
+  margin: 0 10px 6px;
+  max-height: 180px;
+  overflow: auto;
+}
+.slash-item {
+  display: flex;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+  padding: 6px 10px;
+}
+.slash-item[aria-selected="true"],
+.slash-item:hover {
+  background: var(--hover);
+  color: var(--lavender);
+}
+.config.is-inline {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.login-status {
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.ws-item[aria-current="page"] .ws-name {
+  color: var(--lavender);
 }
