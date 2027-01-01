@@ -14,7 +14,7 @@ O trecho de cada versão é o texto da release no GitHub.
 
 ### Alterado
 
-- Depois que o CI da `main` passa, a release publica sozinha quando a versão do repositório ainda não tem a tag `vX.Y.Z`. Uma versão já marcada não é republicada.
+- Depois que o CI da `main` passa, se houver mudanças que a última tag ainda não tem, a versão sobe o patch e a release publica sozinha. Uma tag já existente não é republicada.
 
 ## [0.1.0] - 2026-12-31
 

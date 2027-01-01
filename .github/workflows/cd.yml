@@ -1,8 +1,9 @@
-# Depois que o ci da main termina com sucesso, publica a versão do repositório
-# se a tag vX.Y.Z ainda não existir. A tag criada pelo GITHUB_TOKEN não dispara
-# outro workflow; por isso este arquivo chama o release.yml com a tag.
-# Versão já marcada não é republicada. Push de tag e workflow_dispatch seguem
-# valendo no release.yml.
+# Depois que o ci da main termina com sucesso, se a main tiver mudanças que a
+# última tag ainda não tem, sobe o patch, grava o commit da versão e publica
+# essa tag pelo release.yml. A tag já existente não é republicada.
+# O commit da versão, feito com o GITHUB_TOKEN, não dispara outro workflow:
+# se a tag dessa versão ainda não existir, este arquivo só publica, sem subir
+# o patch de novo.
 name: cd
 
 on:
@@ -22,32 +23,65 @@ jobs:
   publicar:
     if: >-
       github.event.workflow_run.conclusion == 'success' &&
-      github.event.workflow_run.event == 'push' &&
-      github.event.workflow_run.head_branch == 'main'
+      github.event.workflow_run.head_branch == 'main' &&
+      (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'workflow_dispatch')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.workflow_run.head_sha }}
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - name: Publicar se a versão for nova
+      - name: Subir o patch ou publicar a versão
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
           set -euo pipefail
-          versao=$(node -p "require('./package.json').version")
-          tag="v${versao}"
-          if [ -n "$(git ls-remote --tags origin "refs/tags/${tag}")" ]; then
-            echo "A tag ${tag} já existe; nada a publicar."
+          git fetch origin main --tags
+          if [ "$(git rev-parse origin/main)" != "$SHA" ]; then
+            echo "A main já avançou; este CI não publica."
             exit 0
           fi
-          node scripts/release-notes.mjs "$tag"
+
+          publicar() {
+            local tag="$1"
+            local sha="$2"
+            if [ -n "$(git ls-remote --tags origin "refs/tags/${tag}")" ]; then
+              echo "A tag ${tag} já existe; nada a publicar."
+              return 0
+            fi
+            node scripts/release-notes.mjs "$tag"
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git tag -a "$tag" "$sha" -m "Terra ${tag}"
+            git push origin "refs/tags/${tag}"
+            gh workflow run release.yml --ref main -f tag="$tag"
+          }
+
+          versao=$(node -p "require('./package.json').version")
+          tag="v${versao}"
+          if [ -z "$(git ls-remote --tags origin "refs/tags/${tag}")" ]; then
+            echo "A versão ${versao} ainda não tem tag; publica sem subir o patch."
+            publicar "$tag" "$SHA"
+            exit 0
+          fi
+
+          git fetch origin "refs/tags/${tag}:refs/tags/${tag}"
+          if git diff --quiet "${tag}^{commit}" "$SHA"; then
+            echo "A main não tem mudanças além de ${tag}."
+            exit 0
+          fi
+
+          node scripts/bump-patch.mjs
+          nova=$(node -p "require('./package.json').version")
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git tag -a "$tag" "$SHA" -m "Terra ${tag}"
-          git push origin "refs/tags/${tag}"
-          gh workflow run release.yml --ref main -f tag="$tag"
+          git add package.json package-lock.json CHANGELOG.md Cargo.lock \
+            src-tauri/tauri.conf.json src-tauri/Cargo.toml crates/*/Cargo.toml
+          git commit -m "Sobe a versão para ${nova}."
+          git push origin HEAD:main
+          publicar "v${nova}" "$(git rev-parse HEAD)"
