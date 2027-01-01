@@ -114,7 +114,10 @@ export default function App() {
   useEffect(() => {
     const onTab = (e: Event) => {
       const id = (e as CustomEvent<TabId>).detail;
-      if (id) setTab(id);
+      if (id) {
+        setQuitFocus(false);
+        setTab(id);
+      }
     };
     window.addEventListener("kaizen:tab", onTab);
     return () => window.removeEventListener("kaizen:tab", onTab);
