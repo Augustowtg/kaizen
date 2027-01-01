@@ -5,6 +5,7 @@ import type { Extension, NewTodo, Session, Settings, SkillDoc, Todo, TodoPatch, 
 export const workspaces = {
   list: () => invoke<Workspace[]>("workspace_list"),
   open: (path: string) => invoke<Workspace>("workspace_open", { path }),
+  cwd: () => invoke<string>("workspace_cwd"),
   touch: (id: number) => invoke<Workspace>("workspace_touch", { id }),
   rename: (id: number, name: string) => invoke<Workspace>("workspace_rename", { id, name }),
   remove: (id: number) => invoke<void>("workspace_remove", { id }),

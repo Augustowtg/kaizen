@@ -13,7 +13,7 @@ use terra_engine::terminal::{Output, Terminals};
 use terra_engine::todo::{self, NewTodo, Todo, TodoPatch};
 use terra_engine::workspace::{self, Workspace};
 use terra_base::db::Db;
-use terra_base::error::AppResult;
+use terra_base::error::{AppError, AppResult};
 
 #[tauri::command]
 pub fn workspace_list(db: State<Db>) -> AppResult<Vec<Workspace>> {
@@ -23,6 +23,14 @@ pub fn workspace_list(db: State<Db>) -> AppResult<Vec<Workspace>> {
 #[tauri::command]
 pub fn workspace_open(db: State<Db>, path: String) -> AppResult<Workspace> {
     workspace::open(&db.conn(), &path)
+}
+
+/// Pasta atual do processo, para o app abrir um workspace sem o botão Abrir pasta.
+#[tauri::command]
+pub fn workspace_cwd() -> AppResult<String> {
+    let dir = std::env::current_dir().map_err(|e| AppError(format!("não achei a pasta atual: {e}")))?;
+    let dir = dir.canonicalize().unwrap_or(dir);
+    Ok(dir.to_string_lossy().into_owned())
 }
 
 #[tauri::command]
