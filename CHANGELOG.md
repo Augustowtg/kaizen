@@ -8,6 +8,8 @@ O trecho de cada versão é o texto da release no GitHub.
 
 ## [Unreleased]
 
+## [0.1.6] - 2027-01-01
+
 ### Corrigido
 
 - A barra de abas segue o terraforme: abas à esquerda, Sair no canto direito e fundo vermelho no Sair depois do Esc.
