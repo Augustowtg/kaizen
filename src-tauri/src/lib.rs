@@ -43,6 +43,7 @@ pub fn run() {
             app.manage(terra_engine::runner::Runner::default());
             app.manage(executor);
             app.manage(terra_engine::terminal::Terminals::default());
+            app.manage(terra_engine::teams::Teams::default());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -91,6 +92,14 @@ pub fn run() {
             commands::engine::task_executor_open,
             commands::engine::task_start_in_sandbox,
             commands::engine::task_take_over,
+            commands::cli::slash_list,
+            commands::cli::login_status,
+            commands::cli::login_command,
+            commands::engine::teams_bots,
+            commands::engine::teams_send,
+            commands::engine::teams_cancel,
+            commands::engine::teams_state,
+            commands::engine::teams_save_bot,
         ])
         .run(tauri::generate_context!())
         .expect("erro ao iniciar o Terra");

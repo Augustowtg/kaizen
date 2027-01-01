@@ -329,13 +329,19 @@ fn start(app: &AppHandle, req: Request, stage: Stage, show: bool) -> AppResult<S
             with_instructions(Some(&rules), &splitter::request(&past, &prompt))
         }
         Stage::Direct | Stage::Execute { .. } => {
+            // A aba Teams manda o prompt do bot nas instruções; as regras do to-do ficam de fora.
+            let teams = task.is_some_and(|k| k.starts_with(terra_agente::teams::KEY_PREFIX));
             // O agente pesquisa as tarefas rodando o próprio Terra (`terra tarefas`).
             let lookup = std::env::current_exe().ok().map(|exe| crate::lookup::instructions(&exe));
-            let mut rules = format!(
-                "{}\n\n{}",
-                tasks::instructions(sess.number, &open, git::is_repo(&ws_path), lookup.as_deref()),
-                questions::instructions()
-            );
+            let mut rules = if teams {
+                questions::instructions().to_string()
+            } else {
+                format!(
+                    "{}\n\n{}",
+                    tasks::instructions(sess.number, &open, git::is_repo(&ws_path), lookup.as_deref()),
+                    questions::instructions()
+                )
+            };
             if let Stage::Execute { tasks, .. } = &stage {
                 if !tasks.is_empty() {
                     rules = format!("{rules}\n\n{}", splitter::handoff(tasks));
@@ -562,7 +568,7 @@ fn follow(app: &AppHandle, run: &RunRef, ws_path: &Path, stdout: ChildStdout, sp
 }
 
 /// Grava no histórico e avisa o frontend.
-fn emit(app: &AppHandle, run: &RunRef, parent: Option<&str>, ev: &AgentEvent) {
+pub(crate) fn emit(app: &AppHandle, run: &RunRef, parent: Option<&str>, ev: &AgentEvent) {
     let db = app.state::<Db>();
     let saved = history::insert(&db.conn(), run, parent, ev);
     match saved {

@@ -10,5 +10,6 @@ pub mod models;
 pub mod opencode;
 pub mod process;
 pub mod providers_facade;
+pub mod slash;
 pub mod usage;
 pub mod usage_facade;

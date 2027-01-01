@@ -101,6 +101,31 @@ pub fn usage_window(store: State<Store>, agent: String, minutes: u32, resets_at:
     store.in_window(&agent, minutes, resets_at.as_deref())
 }
 
+/// Comandos de `/` que o chat oferece.
+#[tauri::command]
+pub fn slash_list(query: Option<String>) -> Vec<terra_cli::slash::SlashCommand> {
+    terra_cli::slash::filter(query.as_deref().unwrap_or(""))
+}
+
+/// Estado de login de cada provedor instalado.
+#[tauri::command]
+pub async fn login_status() -> AppResult<Vec<terra_cli::login_facade::LoginStatus>> {
+    tauri::async_runtime::spawn_blocking(terra_cli::login_facade::all)
+        .await
+        .map_err(|e| AppError(e.to_string()))
+}
+
+/// Comando da CLI que abre o login da conta.
+#[tauri::command]
+pub fn login_command(agent: String) -> AppResult<Vec<String>> {
+    terra_cli::login_facade::login_command(&agent)
+        .map(|args| {
+            let binary = terra_cli::providers_facade::find(&agent).map(|a| a.binary().to_string()).unwrap_or(agent);
+            std::iter::once(binary).chain(args.into_iter().map(str::to_string)).collect()
+        })
+        .map_err(AppError)
+}
+
 /// Modelos que a CLI conhece. Algumas precisam ser consultadas (e podem demorar).
 #[tauri::command]
 pub async fn agent_models(agent: String) -> AppResult<Vec<Model>> {

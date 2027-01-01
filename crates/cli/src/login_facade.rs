@@ -30,6 +30,17 @@ pub fn all() -> Vec<LoginStatus> {
     providers_facade::all().iter().map(|a| status(a.id()).unwrap_or_else(|e| missing(a.id(), e))).collect()
 }
 
+/// Comando da CLI que abre o login da conta, sem argumentos do Kaizen.
+pub fn login_command(id: &str) -> Result<Vec<&'static str>, String> {
+    match id {
+        "claude" => Ok(vec!["auth", "login"]),
+        "opencode" => Ok(vec!["auth", "login"]),
+        "agy" => Ok(vec!["login"]),
+        "cursor" => Ok(vec!["login"]),
+        other => Err(format!("provedor desconhecido: {other}")),
+    }
+}
+
 /// Login do provedor `id`.
 pub fn status(id: &str) -> Result<LoginStatus, String> {
     let adapter = providers_facade::select(id)?;
@@ -218,5 +229,13 @@ mod tests {
     #[test]
     fn provedor_desconhecido_falha() {
         assert!(status("nada").unwrap_err().contains("desconhecido"));
+    }
+
+    #[test]
+    fn comando_de_login_de_cada_provedor() {
+        assert_eq!(login_command("claude").unwrap(), ["auth", "login"]);
+        assert_eq!(login_command("agy").unwrap(), ["login"]);
+        assert_eq!(login_command("cursor").unwrap(), ["login"]);
+        assert!(login_command("nada").unwrap_err().contains("desconhecido"));
     }
 }

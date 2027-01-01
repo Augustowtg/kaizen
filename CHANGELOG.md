@@ -8,6 +8,11 @@ O trecho de cada versão é o texto da release no GitHub.
 
 ## [Unreleased]
 
+### Alterado
+
+- A interface do app segue as abas e o tema Catppuccin Mocha do terraforme: Chat, Teams, Terminal, Docs, Consumo, Extensões, Orquestrador e Configurações.
+- A aba Teams chama o Diretor e os bots, inclusive com Cursor, Antigravity e OpenCode. O `/` no Chat lista os comandos `/clear`, `/model`, `/login` e `/usage`.
+
 ## [0.1.2] - 2027-01-01
 
 ### Alterado

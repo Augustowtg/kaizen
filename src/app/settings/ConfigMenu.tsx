@@ -14,6 +14,8 @@ import { groupModels } from "../../cli/models";
 import { MODE_LABEL } from "../../cli/permissions";
 import type { Workspace } from "../types";
 import { openAgent, openSkill } from "../workspace/openTab";
+import { invoke } from "@tauri-apps/api/core";
+import { teams, type TeamBot } from "../teams/api";
 
 /** Tetos de memória oferecidos para o agente, em GB. */
 const MEMORY_LIMITS_GB = [2, 4, 8, 16, 32];
@@ -33,6 +35,7 @@ const GROUPS = [
     items: [
       { id: "provider", label: "Provedor", icon: Bot },
       { id: "team", label: "Time", icon: Users },
+      { id: "teams", label: "Teams", icon: Users },
     ],
   },
   {
@@ -54,34 +57,35 @@ export function ConfigMenu({
   initial = "tasks",
   workspace,
   onClose,
+  inline = false,
 }: {
   initial?: Section;
   workspace: Workspace | null;
   onClose: () => void;
+  inline?: boolean;
+  onUsage?: () => void;
 }) {
   const [section, setSection] = useState<Section>(initial);
   const panel = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const onKey = (e: KeyboardEvent) => {
+      if (!inline && e.key === "Escape") onClose();
+    };
     window.addEventListener("keydown", onKey);
     panel.current?.focus();
     return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  }, [onClose, inline]);
 
-  return createPortal(
-    <div
-      className="modal-backdrop"
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-    >
-      <div className="config" ref={panel} role="dialog" aria-modal="true" aria-label="Configurações" tabIndex={-1}>
+  const dialog = (
+      <div className={`config${inline ? " is-inline" : ""}`} ref={panel} role="dialog" aria-modal={!inline} aria-label="Configurações" tabIndex={-1}>
         <header className="config-head">
           <span>Configurações</span>
+          {!inline && (
           <button className="icon-btn" title="Fechar (Esc)" onClick={onClose}>
             <X size={15} />
           </button>
+          )}
         </header>
 
         <div className="config-layout">
@@ -122,6 +126,7 @@ export function ConfigMenu({
                 }
               />
             )}
+            {section === "teams" && <TeamsPane />}
             {section === "editor" && <EditorExtensionsPane />}
             {section === "plugins" && <PluginsPane />}
             {section === "skills" && (
@@ -139,6 +144,17 @@ export function ConfigMenu({
           </div>
         </div>
       </div>
+  );
+
+  if (inline) return dialog;
+  return createPortal(
+    <div
+      className="modal-backdrop"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      {dialog}
     </div>,
     document.body,
   );
@@ -153,6 +169,16 @@ function ProviderPane() {
   const defaultAgent = agents.find((a) => a.id === defaultProvider);
   const defaultList = models(defaultProvider);
   const chosenMode = provider(defaultProvider).permissionMode ?? "";
+  const [login, setLogin] = useState<string>("");
+
+  useEffect(() => {
+    invoke<{ provider: string; loggedIn: boolean | null; detail: string }[]>("login_status")
+      .then((rows) => {
+        const row = rows.find((r) => r.provider === defaultProvider);
+        setLogin(row ? `${row.detail}${row.loggedIn === false ? " · use /login" : ""}` : "");
+      })
+      .catch(() => setLogin(""));
+  }, [defaultProvider]);
 
   useEffect(() => {
     if (defaultProvider) loadModels(defaultProvider);
@@ -172,6 +198,7 @@ function ProviderPane() {
     <>
       <section className="config-section">
         <h3>Padrão do input</h3>
+        {login && <p className="login-status">Conta: {login}</p>}
         <div className="config-default">
           <label>
             <span>Provedor</span>
@@ -396,5 +423,80 @@ function ProviderRow({ agent, expanded, onToggle }: { agent: AgentInfo; expanded
         </div>
       )}
     </li>
+  );
+}
+
+/** Config → Teams: provedor, modelo e se cada bot está ativo. */
+function TeamsPane() {
+  const { agents, models, loadModels } = useSettings();
+  const [bots, setBots] = useState<TeamBot[]>([]);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    teams.bots().then((list) => {
+      setBots(list);
+      list.forEach((bot) => {
+        if (bot.provider) loadModels(bot.provider);
+      });
+    }).catch((e) => setError(String(e)));
+  }, [loadModels]);
+
+  const save = (bot: TeamBot, patch: Partial<TeamBot> & { disabled?: boolean }) => {
+    teams
+      .save(bot.id, {
+        provider: patch.provider !== undefined ? patch.provider : bot.provider,
+        model: patch.model !== undefined ? patch.model : bot.model,
+        disabled: patch.disabled !== undefined ? patch.disabled : bot.off,
+      })
+      .then(setBots)
+      .catch((e) => setError(String(e)));
+  };
+
+  return (
+    <section className="config-section">
+      <h3>Teams</h3>
+      <p className="provider-note">O Geral fala com o Diretor. Cada bot pode ter provedor e modelo próprios, inclusive Cursor, Antigravity e OpenCode.</p>
+      {error && <p className="inline-error">{error}</p>}
+      <ul>
+        {bots.map((bot) => (
+          <li key={bot.id} className="provider-row">
+            <strong>{bot.name}</strong>
+            <span className="provider-note">{bot.role}</span>
+            <label>
+              <span>Ativo</span>
+              <select value={bot.off ? "nao" : "sim"} onChange={(e) => save(bot, { disabled: e.target.value === "nao" })}>
+                <option value="sim">Sim</option>
+                <option value="nao">Não</option>
+              </select>
+            </label>
+            <label>
+              <span>Provedor</span>
+              <select
+                value={bot.provider ?? ""}
+                onChange={(e) => {
+                  const provider = e.target.value || null;
+                  if (provider) loadModels(provider);
+                  save(bot, { provider, model: null });
+                }}
+              >
+                <option value="">Do input</option>
+                {agents.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              <span>Modelo</span>
+              <select value={bot.model ?? ""} onChange={(e) => save(bot, { model: e.target.value || null })}>
+                <option value="">Do input</option>
+                {bot.provider && <ModelOptions provider={bot.provider} models={models(bot.provider).models} error={models(bot.provider).error} />}
+              </select>
+            </label>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
