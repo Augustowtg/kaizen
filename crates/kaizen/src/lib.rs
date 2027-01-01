@@ -9,6 +9,7 @@ use terra_cli::usage_facade;
 
 mod config;
 mod teams;
+pub mod tui;
 
 use config::TeamsConfig;
 use teams::{BOTS, GERAL};
@@ -477,6 +478,24 @@ mod tests {
                 .unwrap()
                 .contains("desconhecido")
         );
+    }
+
+    #[test]
+    fn tela_do_terminal_segue_o_terraforme() {
+        let chat = crate::tui::render_chat();
+        assert!(chat.contains("Chat"));
+        assert!(chat.contains("Teams"));
+        assert!(chat.contains("Sair"));
+        assert!(chat.contains("Converse com o Claude"));
+        assert!(chat.contains("Modelo padrão"));
+        assert!(chat.contains("Ocioso"));
+        assert!(chat.contains("Pressione i para escrever"));
+        assert!(chat.contains("Modo: Accept Edits"));
+        assert!(chat.contains("i escrever"));
+        let teams = crate::tui::render_teams();
+        assert!(teams.contains("Geral"));
+        assert!(teams.contains("Diretor"));
+        assert!(teams.contains("a mensagem vai para todos os bots"));
     }
 
     #[test]
