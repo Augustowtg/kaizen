@@ -31,6 +31,40 @@ pub struct Settings {
     pub max_tasks: Option<u32>,
     /// Bots da aba Teams: provedor, modelo e se cada um está ativo.
     pub teams: BTreeMap<String, TeamsBot>,
+    /// Barra de contexto embaixo do chat (Config → Contexto).
+    pub context: ContextSettings,
+    /// Barra de consumo da sessão e o consumo geral (Config → Consumo).
+    pub usage: UsageDisplay,
+}
+
+/// Contexto da sessão: a barra embaixo do chat, como no terraforme.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct ContextSettings {
+    pub visible: bool,
+    pub auto_compact: bool,
+    pub limit: Option<u64>,
+    pub compact_at: u8,
+}
+
+impl Default for ContextSettings {
+    fn default() -> Self {
+        Self { visible: false, auto_compact: false, limit: Some(200_000), compact_at: 75 }
+    }
+}
+
+/// Consumo: a barra da sessão no chat e o total ao lado de Sair.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct UsageDisplay {
+    pub visible: bool,
+    pub total_visible: bool,
+}
+
+impl Default for UsageDisplay {
+    fn default() -> Self {
+        Self { visible: false, total_visible: true }
+    }
 }
 
 /// Escolha de um bot da aba Teams. Campo vazio = o padrão do input.

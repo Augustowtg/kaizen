@@ -87,6 +87,7 @@ pub fn run() {
             commands::cli::usage_saved_quota,
             commands::cli::usage_summary,
             commands::cli::usage_window,
+            commands::cli::usage_daily,
             commands::engine::task_executor_get,
             commands::engine::task_executor_set,
             commands::engine::task_executor_open,

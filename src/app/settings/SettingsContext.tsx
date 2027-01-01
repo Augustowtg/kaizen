@@ -33,6 +33,8 @@ const EMPTY: Settings = {
   defaultModel: null,
   providers: {},
   layout: { sidebarWidth: null, todoWidth: null },
+  context: { visible: true, autoCompact: false, limit: 200_000, compactAt: 75 },
+  usage: { visible: true, totalVisible: true },
 };
 const EMPTY_PROVIDER: ProviderSettings = { effort: {}, customModels: [] };
 

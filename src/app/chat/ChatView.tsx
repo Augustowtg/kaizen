@@ -1,10 +1,13 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AgentFeed } from "../../cli/AgentFeed";
 import { useAgent } from "../../cli/useAgent";
 import { useFeedActions } from "../../cli/useFeedActions";
 import { useRunOptions } from "../../cli/useRunOptions";
+import { useSettings } from "../settings/SettingsContext";
+import { useQuota, useSummary } from "../usage/useUsage";
 import type { Workspace } from "../types";
 import { HELP_INSERT, HELP_NORMAL, HELP_RUNNING, terraMode } from "./mode";
+import { contextMeter, usageMeter } from "./meters";
 import { TfInput } from "./TfInput";
 
 /** Aba Chat no desenho do terraforme: histórico, input com status e badge do modo. */
@@ -17,6 +20,7 @@ export function ChatView({
 }) {
   const agent = useAgent(workspace.id);
   const run = useRunOptions();
+  const { settings } = useSettings();
   const actions = useFeedActions(agent.send);
   const [insert, setInsert] = useState(false);
   const [text, setText] = useState("");
@@ -24,8 +28,13 @@ export function ChatView({
   const provider = run.agent?.label ?? "Sem agente";
   const model = run.modelName || "Modelo padrão";
   const modes = run.agent?.permissionModes ?? [];
-  const status = !run.agent?.installed ? "Desconectado" : agent.running ? "Pensando" : "Ocioso";
-  const statusKind = !run.agent?.installed ? "off" : agent.running ? "busy" : "idle";
+  const status = !run.agent?.installed ? "Desconectado" : agent.error ? "Erro" : agent.running ? "Pensando" : "Ocioso";
+  const statusKind = !run.agent?.installed ? "off" : agent.error ? "err" : agent.running ? "busy" : "idle";
+  const quota = useQuota(run.agent?.id);
+  const summary = useSummary(workspace.id);
+  const sessionTokens = useMemo(() => summary?.session.reduce((n, s) => n + s.tokens, 0) ?? 0, [summary]);
+  const context = contextMeter(sessionTokens, settings.context);
+  const usage = usageMeter(quota.windows, settings.usage);
 
   useEffect(() => {
     onHelp(insert ? HELP_INSERT : agent.running ? HELP_RUNNING : HELP_NORMAL);
@@ -41,7 +50,7 @@ export function ChatView({
         run.setMode(modes[(i + 1) % modes.length]);
         return;
       }
-      if (e.key === "i" && !insert && !(e.target instanceof HTMLTextAreaElement)) {
+      if ((e.key === "i" || e.key === "I" || e.key === "a" || e.key === "A") && !insert && !(e.target instanceof HTMLTextAreaElement)) {
         e.preventDefault();
         setInsert(true);
         return;
@@ -96,7 +105,7 @@ export function ChatView({
           <p>Converse com o {provider}: i para escrever, Enter para enviar.</p>
         </div>
       ) : (
-        <AgentFeed messages={agent.messages} running={agent.running} loading={agent.loading} {...actions} />
+        <AgentFeed messages={agent.messages} running={agent.running} loading={agent.loading} terra {...actions} />
       )}
       {agent.running && <p className="tf-activity">Pensando</p>}
       {agent.error && <p className="inline-error">{agent.error}</p>}
@@ -109,12 +118,16 @@ export function ChatView({
         insert={insert}
         placeholder={insert ? "" : "Pressione i para escrever"}
         disabled={!run.agent?.installed}
+        workspaceId={workspace.id}
+        context={context}
+        usage={usage}
         onChange={setText}
         onSubmit={() => void send()}
         onSlash={onSlash}
       />
       <div className="tf-badges">
         <span className="tf-badge">Modo: {terraMode(run.mode)}</span>
+        {sessionTokens > 0 && <span className="tf-badge">Consumo: {sessionTokens} Tokens</span>}
       </div>
     </div>
   );

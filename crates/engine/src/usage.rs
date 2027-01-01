@@ -68,6 +68,25 @@ pub struct Summary {
     pub session: Vec<Spent>,
 }
 
+/// Tokens de um dia (ou de uma hora), sem cache: o banco do Kaizen não guarda cache.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DayTokens {
+    /// `YYYY-MM-DD` no dia, ou `HH` na hora.
+    pub label: String,
+    pub tokens: u64,
+}
+
+/// Consumo por dia da conta e do workspace, no mesmo banco de tokens.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DailyReport {
+    pub days: Vec<DayTokens>,
+    pub hours: Vec<DayTokens>,
+    pub models: Vec<Spent>,
+    pub workspace: Vec<Spent>,
+}
+
 /// Onde fica a pasta `kaizen`. Só o banco padrão do app usa a pasta real do usuário; com
 /// outro banco (`TERRA_DB_PATH`, nos testes) ela fica ao lado dele.
 ///
@@ -263,6 +282,37 @@ impl Store {
         Ok(())
     }
 
+    /// Tokens dos últimos `days` dias na conta (todos os projetos) e no workspace.
+    /// `day` (`YYYY-MM-DD`) troca o gráfico para as horas daquele dia.
+    pub fn daily(&self, main: &Connection, workspace_id: i64, days: u32, day: Option<&str>) -> AppResult<DailyReport> {
+        let w = workspace::get(main, workspace_id)?;
+        let _guard = self.lock();
+        let account = self.temp()?;
+        let project = self.project(&w.name, &w.path)?;
+        let mut report = Self::account_daily(&account, days, day)?;
+        report.workspace = spent(&project, None)?;
+        Ok(report)
+    }
+
+    /// Tokens da conta, sem o recorte de um workspace. A CLI usa isto quando o app já gravou o banco.
+    pub fn daily_account(&self, days: u32, day: Option<&str>) -> AppResult<DailyReport> {
+        let _guard = self.lock();
+        Self::account_daily(&self.temp()?, days, day)
+    }
+
+    fn account_daily(account: &Connection, days: u32, day: Option<&str>) -> AppResult<DailyReport> {
+        let days = days.clamp(1, 31);
+        Ok(DailyReport {
+            days: by_day(account, None, days)?,
+            hours: match day {
+                Some(day) => by_hour(account, day)?,
+                None => Vec::new(),
+            },
+            models: spent_account(account)?,
+            workspace: Vec::new(),
+        })
+    }
+
     /// `None` = esse provedor nunca respondeu.
     pub fn saved_quota(&self, provider: &str) -> AppResult<Option<SavedQuota>> {
         let _guard = self.lock();
@@ -277,6 +327,118 @@ impl Store {
             serde_json::from_str(&json).ok().map(|windows| SavedQuota { windows, updated_at })
         }))
     }
+}
+
+fn by_day(conn: &Connection, provider: Option<&str>, days: u32) -> AppResult<Vec<DayTokens>> {
+    let mut stmt = conn.prepare(
+        "SELECT date(created_at), COALESCE(SUM(input + output), 0) FROM token_usage
+         WHERE date(created_at) >= date('now', ?1) AND (?2 IS NULL OR provider = ?2)
+         GROUP BY 1 ORDER BY 1",
+    )?;
+    let offset = format!("-{} days", days.saturating_sub(1));
+    let rows = stmt
+        .query_map(params![offset, provider], |r| {
+            Ok(DayTokens { label: r.get(0)?, tokens: r.get::<_, i64>(1)? as u64 })
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(fill_days(rows, days))
+}
+
+fn fill_days(found: Vec<DayTokens>, days: u32) -> Vec<DayTokens> {
+    let mut map = std::collections::BTreeMap::new();
+    for row in found {
+        map.insert(row.label, row.tokens);
+    }
+    let today = chrono_today();
+    (0..days)
+        .rev()
+        .map(|ago| {
+            let label = shift_day(&today, ago as i64);
+            DayTokens { tokens: *map.get(&label).unwrap_or(&0), label }
+        })
+        .collect()
+}
+
+fn by_hour(conn: &Connection, day: &str) -> AppResult<Vec<DayTokens>> {
+    let mut stmt = conn.prepare(
+        "SELECT strftime('%H', created_at), COALESCE(SUM(input + output), 0) FROM token_usage
+         WHERE date(created_at) = ?1 GROUP BY 1",
+    )?;
+    let mut found = [0u64; 24];
+    let rows = stmt.query_map(params![day], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?)))?;
+    for row in rows {
+        let (hour, tokens) = row?;
+        if let Ok(h) = hour.parse::<usize>() {
+            if h < 24 {
+                found[h] = tokens as u64;
+            }
+        }
+    }
+    Ok((0..24).map(|h| DayTokens { label: format!("{h:02}"), tokens: found[h] }).collect())
+}
+
+/// Data de hoje em UTC, no mesmo formato do SQLite `date()`.
+fn chrono_today() -> String {
+    let secs = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0);
+    shift_day_from_unix(secs)
+}
+
+fn shift_day_from_unix(secs: i64) -> String {
+    let days = secs.div_euclid(86_400);
+    civil_from_days(days)
+}
+
+fn shift_day(today: &str, ago: i64) -> String {
+    let days = days_from_civil(today).unwrap_or(0) - ago;
+    civil_from_days(days)
+}
+
+fn days_from_civil(day: &str) -> Option<i64> {
+    let mut parts = day.split('-');
+    let y: i32 = parts.next()?.parse().ok()?;
+    let m: u32 = parts.next()?.parse().ok()?;
+    let d: u32 = parts.next()?.parse().ok()?;
+    Some(days_from_ymd(y, m, d))
+}
+
+fn days_from_ymd(mut y: i32, m: u32, d: u32) -> i64 {
+    y -= i32::from(m <= 2);
+    let era = if y >= 0 { y } else { y - 399 } / 400;
+    let yoe = (y - era * 400) as u32;
+    let mp = if m > 2 { m - 3 } else { m + 9 };
+    let doy = (153 * mp + 2) / 5 + d - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    (era as i64) * 146_097 + doe as i64 - 719_468
+}
+
+fn civil_from_days(z: i64) -> String {
+    let z = z + 719_468;
+    let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
+    let doe = (z - era * 146_097) as u32;
+    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146_096) / 365;
+    let y = yoe as i32 + era as i32 * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = y + i32::from(m <= 2);
+    format!("{y:04}-{m:02}-{d:02}")
+}
+
+fn spent_account(conn: &Connection) -> AppResult<Vec<Spent>> {
+    let mut stmt = conn.prepare(
+        "SELECT provider, role, SUM(input + output) FROM token_usage
+         GROUP BY provider, role ORDER BY 3 DESC",
+    )?;
+    let rows = stmt
+        .query_map([], |r| {
+            Ok(Spent { provider: r.get(0)?, role: r.get(1)?, tokens: r.get::<_, i64>(2)? as u64 })
+        })?
+        .collect::<Result<_, _>>()?;
+    Ok(rows)
 }
 
 fn spent(conn: &Connection, session_id: Option<i64>) -> AppResult<Vec<Spent>> {
@@ -329,6 +491,11 @@ mod tests {
         assert_eq!(total(&s.workspace), 19);
         assert_eq!(s.session, [Spent { provider: "opencode".into(), role: "executor".into(), tokens: 4 }]);
         assert_eq!(store.in_window("claude", 300, None).unwrap(), 115);
+        let daily = store.daily(&conn, 1, 14, None).unwrap();
+        assert_eq!(daily.days.len(), 14);
+        assert_eq!(daily.days.last().unwrap().tokens, 119);
+        assert_eq!(daily.models.iter().map(|s| s.tokens).sum::<u64>(), 119);
+        assert_eq!(daily.workspace.iter().map(|s| s.tokens).sum::<u64>(), 19);
         // Janela que já terminou há muito tempo atrás não pega o que é de agora.
         assert_eq!(store.in_window("claude", 300, Some("2999-01-01T00:00:00+00:00")).unwrap(), 0);
         assert!(dir.join("kaizen/temp.sqlite").is_file());
