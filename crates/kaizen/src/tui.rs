@@ -9,10 +9,10 @@ use crossterm::event::{self, Event, KeyCode, KeyEventKind, KeyModifiers};
 use crossterm::terminal::{disable_raw_mode, enable_raw_mode, EnterAlternateScreen, LeaveAlternateScreen};
 use crossterm::ExecutableCommand;
 use ratatui::backend::CrosstermBackend;
-use ratatui::layout::{Constraint, Layout, Rect};
+use ratatui::layout::{Alignment, Constraint, Layout, Rect};
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
-use ratatui::widgets::{Block, BorderType, Paragraph};
+use ratatui::widgets::{Block, BorderType, Padding, Paragraph};
 use ratatui::{Frame, Terminal};
 use serde_json::{Value, json};
 use terra_cli::adapter::RunOptions;
@@ -27,6 +27,8 @@ use crate::config;
 use crate::teams::{BOTS, GERAL};
 
 const TABS: [&str; 4] = ["Chat", "Teams", "Consumo", "Configurações"];
+const QUIT_LABEL: &str = " Sair ";
+const TAB_GAP: &str = " ";
 
 const BASE: Color = Color::Rgb(0x1e, 0x1e, 0x2e);
 const TEXT: Color = Color::Rgb(0xcd, 0xd6, 0xf4);
@@ -36,6 +38,7 @@ const LAVENDER: Color = Color::Rgb(0xb4, 0xbe, 0xfe);
 const GREEN: Color = Color::Rgb(0xa6, 0xe3, 0xa1);
 const RED: Color = Color::Rgb(0xf3, 0x8b, 0xa8);
 const SURFACE: Color = Color::Rgb(0x45, 0x47, 0x5a);
+const OVERLAY: Color = Color::Rgb(0x6c, 0x70, 0x86);
 const USER: Color = Color::Rgb(0x9e, 0x2a, 0x4f);
 
 const MODES: [&str; 5] = ["Agente", "Yolo", "Manual", "Accept Edits", "Plan Mode"];
@@ -83,6 +86,7 @@ struct App {
     status: &'static str,
     mode: usize,
     quit: bool,
+    focus_quit: bool,
     ask_quit: bool,
     slash_at: usize,
     mention_at: usize,
@@ -108,6 +112,7 @@ impl App {
             status: "Ocioso",
             mode: 3,
             quit: false,
+            focus_quit: false,
             ask_quit: false,
             slash_at: 0,
             mention_at: 0,
@@ -125,6 +130,9 @@ impl App {
     fn help(&self) -> &'static str {
         if self.ask_quit {
             return " ←/→ escolher · Enter confirmar · Esc cancelar";
+        }
+        if self.focus_quit {
+            return " Enter sair · Tab/Esc voltar às abas";
         }
         if self.tab == 2 {
             return " r atualizar · Tab trocar aba · Esc ir para Sair";
@@ -188,7 +196,21 @@ fn on_key(app: &mut App, code: KeyCode, modifiers: KeyModifiers) {
     if app.ask_quit {
         match code {
             KeyCode::Enter | KeyCode::Char('s') | KeyCode::Char('S') => app.quit = true,
-            KeyCode::Esc | KeyCode::Char('n') | KeyCode::Char('N') => app.ask_quit = false,
+            KeyCode::Esc | KeyCode::Char('n') | KeyCode::Char('N') => {
+                app.ask_quit = false;
+                app.focus_quit = true;
+            }
+            _ => {}
+        }
+        return;
+    }
+    if app.focus_quit {
+        match code {
+            KeyCode::Enter => {
+                app.focus_quit = false;
+                app.ask_quit = true;
+            }
+            KeyCode::Tab | KeyCode::Esc => app.focus_quit = false,
             _ => {}
         }
         return;
@@ -208,7 +230,7 @@ fn on_key(app: &mut App, code: KeyCode, modifiers: KeyModifiers) {
         if app.insert {
             app.insert = false;
         } else {
-            app.ask_quit = true;
+            app.focus_quit = true;
         }
         return;
     }
@@ -532,25 +554,37 @@ fn draw(frame: &mut Frame, app: &App) {
 fn draw_nav(frame: &mut Frame, area: Rect, app: &App) {
     let block = Block::bordered()
         .border_type(BorderType::Rounded)
-        .border_style(Style::new().fg(SURFACE))
-        .style(Style::new().bg(BASE));
+        .border_style(Style::new().fg(OVERLAY))
+        .padding(Padding::horizontal(1));
     let inner = block.inner(area);
     frame.render_widget(block, area);
+    let [tabs_area, quit_area] = Layout::horizontal([
+        Constraint::Min(0),
+        Constraint::Length(QUIT_LABEL.chars().count() as u16),
+    ])
+    .areas(inner);
     let mut spans = Vec::new();
     for (i, title) in TABS.iter().enumerate() {
         if i > 0 {
-            spans.push(Span::raw(" "));
+            spans.push(Span::raw(TAB_GAP));
         }
-        let style = if i == app.tab {
+        let style = if i == app.tab && !app.focus_quit && !app.ask_quit {
             Style::new().bg(SURFACE).fg(LAVENDER).add_modifier(Modifier::BOLD)
         } else {
             Style::new().fg(MUTED)
         };
         spans.push(Span::styled(format!(" {title} "), style));
     }
-    spans.push(Span::raw("  "));
-    spans.push(Span::styled(" Sair ", Style::new().fg(RED).add_modifier(Modifier::BOLD)));
-    frame.render_widget(Paragraph::new(Line::from(spans)), inner);
+    frame.render_widget(Paragraph::new(Line::from(spans)), tabs_area);
+    let quit_style = if app.focus_quit || app.ask_quit {
+        Style::new().bg(RED).fg(BASE).add_modifier(Modifier::BOLD)
+    } else {
+        Style::new().fg(RED)
+    };
+    frame.render_widget(
+        Paragraph::new(Span::styled(QUIT_LABEL, quit_style)).alignment(Alignment::Right),
+        quit_area,
+    );
 }
 
 fn draw_chat(frame: &mut Frame, area: Rect, app: &App, history: &[Entry], provider: &str) {
@@ -991,4 +1025,64 @@ fn render(tab: usize) -> String {
         out.push('\n');
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ratatui::Terminal;
+    use ratatui::backend::TestBackend;
+
+    fn draw_app(app: &App, width: u16, height: u16) -> ratatui::buffer::Buffer {
+        let mut terminal = Terminal::new(TestBackend::new(width, height)).expect("terminal de teste");
+        terminal.draw(|frame| draw(frame, app)).expect("desenho");
+        terminal.backend().buffer().clone()
+    }
+
+    fn row(buf: &ratatui::buffer::Buffer, y: u16) -> String {
+        (0..buf.area.width).map(|x| buf[(x, y)].symbol()).collect()
+    }
+
+    #[test]
+    fn navbar_alinha_abas_e_sair_no_canto() {
+        let app = App::new();
+        let buf = draw_app(&app, 100, 8);
+        assert_eq!(row(&buf, 0), format!("╭{}╮", "─".repeat(98)));
+        let line = row(&buf, 1);
+        assert!(
+            line.starts_with("│  Chat   Teams   Consumo   Configurações"),
+            "{line}"
+        );
+        assert!(line.ends_with(" Sair  │"), "{line}");
+        assert_eq!(row(&buf, 2), format!("╰{}╯", "─".repeat(98)));
+        // O pill " Chat " começa depois da borda e do recuo interno.
+        assert_eq!(buf[(3, 1)].bg, SURFACE);
+        assert_eq!(buf[(4, 1)].fg, LAVENDER);
+        // "Sair" fica no canto, vermelho e sem fundo até o Esc.
+        let sair_x = 100 - 2 - QUIT_LABEL.chars().count() as u16;
+        assert_eq!(buf[(sair_x + 1, 1)].symbol(), "S");
+        assert_eq!(buf[(sair_x + 1, 1)].fg, RED);
+        assert_ne!(buf[(sair_x + 1, 1)].bg, RED);
+    }
+
+    #[test]
+    fn esc_pinta_sair_de_vermelho() {
+        let mut app = App::new();
+        on_key(&mut app, KeyCode::Esc, KeyModifiers::NONE);
+        assert!(app.focus_quit);
+        assert!(!app.ask_quit);
+        let buf = draw_app(&app, 100, 8);
+        let sair_x = 100 - 2 - QUIT_LABEL.chars().count() as u16;
+        assert!((sair_x..sair_x + QUIT_LABEL.chars().count() as u16).all(|x| buf[(x, 1)].bg == RED));
+        assert_eq!(buf[(sair_x + 1, 1)].fg, BASE);
+        // Com o Sair em foco, a aba deixa o destaque.
+        assert_ne!(buf[(3, 1)].bg, SURFACE);
+        on_key(&mut app, KeyCode::Enter, KeyModifiers::NONE);
+        assert!(app.ask_quit);
+        on_key(&mut app, KeyCode::Esc, KeyModifiers::NONE);
+        assert!(!app.ask_quit);
+        assert!(app.focus_quit);
+        on_key(&mut app, KeyCode::Esc, KeyModifiers::NONE);
+        assert!(!app.focus_quit);
+    }
 }

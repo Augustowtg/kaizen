@@ -2736,34 +2736,52 @@ body.is-resizing-row {
 }
 .tf-workspace {
   color: var(--muted);
-  padding: 4px 8px;
+  padding: 0.35em 1ch;
   max-width: 180px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  line-height: 1;
 }
 .tf-nav {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin: 8px 8px 0;
-  padding: 6px 10px;
-  border: 1px solid var(--line-strong);
-  border-radius: 10px;
-  background: var(--panel);
+  gap: 1ch;
+  margin: 0;
+  padding: 0 1ch;
+  min-height: 3em;
+  border: 1px solid var(--faint);
+  border-radius: 8px;
+  background: var(--bg);
   min-width: 0;
 }
 .tf-tabs {
   display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 1ch;
   min-width: 0;
   flex: 1;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.tf-tabs::-webkit-scrollbar {
+  display: none;
+}
+.tf-nav-end {
+  display: flex;
+  align-items: center;
+  gap: 1ch;
+  margin-left: auto;
+  flex: none;
 }
 .tf-tab {
-  padding: 4px 10px;
-  border-radius: 6px;
+  flex: none;
+  padding: 0.35em 1ch;
+  border-radius: 4px;
   color: var(--muted);
+  line-height: 1;
+  white-space: nowrap;
 }
 .tf-tab[aria-selected="true"] {
   background: var(--hover);
@@ -2772,18 +2790,24 @@ body.is-resizing-row {
 }
 .tf-tab[aria-selected="true"]::before {
   content: "▌";
-  margin-right: 4px;
+  margin-right: 1ch;
 }
 .tf-quit {
   color: var(--err);
+  padding: 0.35em 1ch;
+  border-radius: 4px;
+  line-height: 1;
+}
+.tf-quit.is-focused {
+  background: var(--err);
+  color: var(--bg);
   font-weight: 700;
-  padding: 4px 10px;
 }
 .tf-body {
   display: grid;
   grid-template-columns: 1fr;
   min-height: 0;
-  margin: 0 8px;
+  margin: 0;
   overflow: hidden;
   background: var(--bg);
 }
@@ -2800,9 +2824,11 @@ body.is-resizing-row {
   flex-direction: column;
 }
 .tf-foot {
-  padding: 4px 14px 8px;
+  padding: 0 1ch;
+  min-height: 1.5em;
   color: var(--faint);
   font-size: 12px;
+  line-height: 1.5em;
 }
 .tf-confirm {
   position: fixed;

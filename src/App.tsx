@@ -31,11 +31,15 @@ const HELP: Record<TabId, string> = {
   config: "Tab trocar aba · Esc ir para Sair",
 };
 
+const HELP_QUIT = "Enter sair · Tab/Esc voltar às abas";
+const HELP_CONFIRM = "←/→ escolher · Enter confirmar · Esc cancelar";
+
 export default function App() {
   const [list, setList] = useState<Workspace[]>([]);
   const [activeId, setActiveId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<TabId>("chat");
+  const [quitFocus, setQuitFocus] = useState(false);
   const [quitAsk, setQuitAsk] = useState(false);
   const [help, setHelp] = useState(HELP_NORMAL);
   const updater = useAppUpdate();
@@ -77,26 +81,43 @@ export default function App() {
         (area && !area.readOnly) || e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement;
       if (e.key === "Tab" && !e.shiftKey && !writing) {
         e.preventDefault();
+        if (quitAsk) return;
+        if (quitFocus) {
+          setQuitFocus(false);
+          return;
+        }
         const ids = visibleTabs.map((t) => t.id);
         const i = ids.indexOf(tab);
         setTab(ids[(i + 1) % ids.length]);
       }
+      if (e.key === "Enter" && quitFocus && !quitAsk && !writing) {
+        e.preventDefault();
+        setQuitAsk(true);
+      }
       if (e.key === "Escape") {
         if (quitAsk) {
           setQuitAsk(false);
+          setQuitFocus(true);
           return;
         }
-        if (!writing) setQuitAsk(true);
+        if (quitFocus) {
+          setQuitFocus(false);
+          return;
+        }
+        if (!writing) setQuitFocus(true);
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [tab, visibleTabs, quitAsk]);
+  }, [tab, visibleTabs, quitAsk, quitFocus]);
 
   useEffect(() => {
     const onTab = (e: Event) => {
       const id = (e as CustomEvent<TabId>).detail;
-      if (id) setTab(id);
+      if (id) {
+        setQuitFocus(false);
+        setTab(id);
+      }
     };
     window.addEventListener("kaizen:tab", onTab);
     return () => window.removeEventListener("kaizen:tab", onTab);
@@ -109,30 +130,47 @@ export default function App() {
       <header className="tf-nav">
         <nav className="tf-tabs" aria-label="Abas">
           {visibleTabs.map((t) => (
-            <button key={t.id} className="tf-tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}>
+            <button
+              key={t.id}
+              className="tf-tab"
+              aria-selected={tab === t.id && !quitFocus && !quitAsk}
+              onClick={() => {
+                setQuitFocus(false);
+                setTab(t.id);
+              }}
+            >
               {t.title}
             </button>
           ))}
         </nav>
-        <button
-          className="tf-workspace"
-          title={active ? `${active.path} · clique troca de workspace` : "Abrir pasta"}
-          onClick={() => {
-            if (list.length < 2) {
-              void openFolder();
-              return;
-            }
-            const i = list.findIndex((w) => w.id === activeId);
-            const next = list[(i + 1) % list.length];
-            setActiveId(next.id);
-            api.touch(next.id).catch(() => {});
-          }}
-        >
-          {active?.name ?? "Abrir pasta"}
-        </button>
-        <button className="tf-quit" onClick={() => setQuitAsk(true)}>
-          Sair
-        </button>
+        <div className="tf-nav-end">
+          <button
+            className="tf-workspace"
+            title={active ? `${active.path} · clique troca de workspace` : "Abrir pasta"}
+            onClick={() => {
+              if (list.length < 2) {
+                void openFolder();
+                return;
+              }
+              const i = list.findIndex((w) => w.id === activeId);
+              const next = list[(i + 1) % list.length];
+              setActiveId(next.id);
+              api.touch(next.id).catch(() => {});
+            }}
+          >
+            {active?.name ?? "Abrir pasta"}
+          </button>
+          <button
+            className={`tf-quit${quitFocus || quitAsk ? " is-focused" : ""}`}
+            aria-pressed={quitFocus || quitAsk}
+            onClick={() => {
+              setQuitFocus(true);
+              setQuitAsk(true);
+            }}
+          >
+            Sair
+          </button>
+        </div>
       </header>
       <div className="tf-body">
         <main className="tf-main">
@@ -150,7 +188,10 @@ export default function App() {
           )}
         </main>
       </div>
-      <footer className="tf-foot"> {tab === "chat" ? help : HELP[tab]}</footer>
+      <footer className="tf-foot">
+        {" "}
+        {quitAsk ? HELP_CONFIRM : quitFocus ? HELP_QUIT : tab === "chat" ? help : HELP[tab]}
+      </footer>
       {quitAsk && (
         <div className="tf-confirm" role="dialog" aria-label="Sair">
           <div className="tf-confirm-box">
@@ -159,7 +200,13 @@ export default function App() {
               <button className="tf-yes" onClick={() => void getCurrentWindow().close()}>
                 Sim
               </button>
-              <button className="tf-no" onClick={() => setQuitAsk(false)}>
+              <button
+                className="tf-no"
+                onClick={() => {
+                  setQuitAsk(false);
+                  setQuitFocus(true);
+                }}
+              >
                 Não
               </button>
             </div>
