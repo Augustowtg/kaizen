@@ -1,9 +1,8 @@
-# Depois que o ci da main termina com sucesso, se a main tiver mudanças que a
-# última tag ainda não tem, sobe o patch, grava o commit da versão e publica
-# essa tag pelo release.yml. A tag já existente não é republicada.
-# O commit da versão, feito com o GITHUB_TOKEN, não dispara outro workflow:
-# se a tag dessa versão ainda não existir, este arquivo só publica, sem subir
-# o patch de novo.
+# Depois que o ci da main termina com sucesso, se o commit for um PR aceito na
+# main, sobe o patch, cria a próxima tag e dispara o release.yml. A tag feita
+# com o GITHUB_TOKEN não inicia o release sozinha. Tag já existente não é
+# republicada. O commit da versão não é um PR: se a tag dele faltar, este
+# arquivo só publica essa versão e não cria uma segunda tag.
 name: cd
 
 on:
@@ -14,6 +13,7 @@ on:
 permissions:
   contents: write
   actions: write
+  pull-requests: read
 
 concurrency:
   group: cd-main
@@ -34,7 +34,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - name: Subir o patch ou publicar a versão
+      - name: Criar a tag do PR aceito e publicar
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -65,8 +65,15 @@ jobs:
           versao=$(node -p "require('./package.json').version")
           tag="v${versao}"
           if [ -z "$(git ls-remote --tags origin "refs/tags/${tag}")" ]; then
-            echo "A versão ${versao} ainda não tem tag; publica sem subir o patch."
+            echo "A versão ${versao} ainda não tem tag; publica sem criar outra."
             publicar "$tag" "$SHA"
+            exit 0
+          fi
+
+          prs=$(gh api "repos/${GITHUB_REPOSITORY}/commits/${SHA}/pulls" \
+            --jq '[.[] | select(.merged_at != null and .base.ref == "main")] | length')
+          if [ "$prs" = "0" ]; then
+            echo "O commit ${SHA} não é um PR aceito na main; nenhuma tag nova."
             exit 0
           fi
 

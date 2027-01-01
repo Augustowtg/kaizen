@@ -100,18 +100,19 @@ kaizen
 ## Publicando uma versão
 
 1. Escreva o que mudou em `## [Unreleased]` no [CHANGELOG.md](CHANGELOG.md).
-2. Faça o commit e envie a `main`.
+2. Abra o PR e aceite-o na `main`.
 
-Quando o `ci` da `main` termina com sucesso, o workflow `cd` (`.github/workflows/cd.yml`) compara a `main` com a
-última tag. Se houver mudanças, sobe o patch em `package.json`, `package-lock.json`, `src-tauri/tauri.conf.json`,
-nos `Cargo.toml` do workspace, no `Cargo.lock` e no CHANGELOG, grava esse commit na `main` e dispara o GitHub
-Actions (`.github/workflows/release.yml`). Ele testa, gera o instalador do Windows (`Terra_X.Y.Z_x64-setup.exe`) e
-cria a release, junto com a assinatura (`.sig`) e o `latest.json` que o app instalado consulta. Se a versão do
-commit já não tiver tag, o `cd` só publica essa versão e não sobe o patch de novo. Tag já existente não é
-republicada. Continua possível enviar a tag ou rodar o `release` pelo Actions com a tag no campo `tag`. O `release`
-para se a tag não bater com a versão do app ou se o CHANGELOG não tiver a seção. Para conferir antes:
-`node scripts/release-notes.mjs vX.Y.Z`. Para mudar só os arquivos de versão, sem publicar:
-`node scripts/bump-patch.mjs`.
+Quando o `ci` do merge na `main` termina com sucesso, o workflow `cd` (`.github/workflows/cd.yml`) confere se o
+commit é um PR aceito. Se for, sobe o patch em `package.json`, `package-lock.json`, `src-tauri/tauri.conf.json`,
+nos `Cargo.toml` do workspace, no `Cargo.lock` e no CHANGELOG, grava esse commit, cria a próxima tag e dispara o
+GitHub Actions (`.github/workflows/release.yml`). Ele testa, gera o instalador do Windows
+(`Terra_X.Y.Z_x64-setup.exe`) e cria a release, junto com a assinatura (`.sig`) e o `latest.json` que o app
+instalado consulta. A tag criada pelo Actions não dispara o `release` sozinha; o `cd` chama o workflow. Se a versão
+do commit ainda não tiver tag, o `cd` só publica essa versão e não cria outra. Tag já existente não é republicada.
+O commit que só sobe a versão não gera uma segunda tag. Continua possível enviar a tag ou rodar o `release` pelo
+Actions com a tag no campo `tag`. O `release` para se a tag não bater com a versão do app ou se o CHANGELOG não
+tiver a seção. Para conferir antes: `node scripts/release-notes.mjs vX.Y.Z`. Para mudar só os arquivos de versão,
+sem publicar: `node scripts/bump-patch.mjs`.
 
 As atualizações são assinadas com uma chave própria do Tauri (não é o certificado do Windows). A privada fica fora
 do repositório: no segredo `TAURI_SIGNING_PRIVATE_KEY` do GitHub Actions e numa cópia em
