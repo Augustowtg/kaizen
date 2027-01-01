@@ -12,6 +12,10 @@ O trecho de cada versão é o texto da release no GitHub.
 
 - Chat Teams na CLI `kaizen`: Geral, bots, troca de conversa e a config de cada bot (ativo, provedor e modelo). Enviar um pedido ainda não chama o modelo.
 
+### Alterado
+
+- Depois que o CI da `main` passa, a release publica sozinha quando a versão do repositório ainda não tem a tag `vX.Y.Z`. Uma versão já marcada não é republicada.
+
 ## [0.1.0] - 2026-12-31
 
 O backend passou a um workspace Cargo. A interface continua em `src/` e o Tauri em `src-tauri` só delega. O Cursor CLI entra junto de OpenCode e Antigravity.

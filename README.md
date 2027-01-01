@@ -102,11 +102,14 @@ kaizen
 1. Ponha o número novo em `package.json` (`npm version X.Y.Z --no-git-tag-version` atualiza também o lock),
    `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml` e `Cargo.lock`.
 2. Escreva a seção `## [X.Y.Z] - data` no [CHANGELOG.md](CHANGELOG.md): ela é o texto da release.
-3. Faça o commit e envie a tag `vX.Y.Z`.
+3. Faça o commit e envie a `main`.
 
-A tag dispara o GitHub Actions (`.github/workflows/release.yml`), que testa, gera o instalador do Windows
+Quando o `ci` da `main` termina com sucesso, o workflow `cd` (`.github/workflows/cd.yml`) lê a versão do
+`package.json`. Se a tag `vX.Y.Z` ainda não existir, ele cria essa tag no commit que o CI testou e dispara o
+GitHub Actions (`.github/workflows/release.yml`), que testa, gera o instalador do Windows
 (`Terra_X.Y.Z_x64-setup.exe`) e cria a release, junto com a assinatura (`.sig`) e o `latest.json` que o app
-instalado consulta. Ele para se a tag não bater com a versão do app ou se o
+instalado consulta. Se a tag já existir, o `cd` não publica de novo. Continua possível enviar a tag ou rodar o
+`release` pelo Actions com a tag no campo `tag`. O `release` para se a tag não bater com a versão do app ou se o
 CHANGELOG não tiver a seção. Para conferir antes: `node scripts/release-notes.mjs vX.Y.Z`.
 
 As atualizações são assinadas com uma chave própria do Tauri (não é o certificado do Windows). A privada fica fora
@@ -116,9 +119,9 @@ e sem a chave as versões já instaladas deixam de atualizar. A pública está e
 `npm run tauri build` local não assina nem precisa da chave.
 
 O cache do Rust vem do workflow `ci` (`.github/workflows/ci.yml`), que roda a cada push na `main` e em pull request.
-Os testes e a compilação da release correm em jobs paralelos. Envie a `main` e espere o `ci` terminar antes de enviar
-a tag. Sem cache (primeira execução, ou `Cargo.lock` novo) a compilação é do zero. Com cache e o mesmo código, o
-CI reaproveita também os crates do workspace.
+Os testes e a compilação da release correm em jobs paralelos. O `cd` só começa depois que o `ci` da `main` termina,
+então a release reaproveita esse cache. Sem cache (primeira execução, ou `Cargo.lock` novo) a compilação é do zero.
+Com cache e o mesmo código, o CI reaproveita também os crates do workspace.
 
 A pasta `target/` (e, em builds antigos, `src-tauri/target/`) guarda objetos do Cargo e cresce com o tempo: neste
 repositório um ciclo de teste + release passou de 2 GB. Ela não entra no git. Para liberar disco de vez em quando:
