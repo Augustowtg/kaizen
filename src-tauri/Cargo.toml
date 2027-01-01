@@ -1,6 +1,6 @@
 [package]
 name = "terra"
-version = "0.1.6"
+version = "0.1.7"
 description = "Terra — intermediário entre você e os agentes de CLI"
 authors = ["Augustowtg"]
 edition = "2024"
