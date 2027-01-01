@@ -1,6 +1,7 @@
 // Sobe o patch da versão do app e passa o Unreleased do CHANGELOG para essa versão.
 // Uso: node scripts/bump-patch.mjs
-import { readFileSync, writeFileSync } from "node:fs";
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 
 const raiz = new URL("../", import.meta.url);
 const ler = (arquivo) => readFileSync(new URL(arquivo, raiz), "utf8");
@@ -51,9 +52,10 @@ lock.version = nova;
 lock.packages[""].version = nova;
 gravar("package-lock.json", JSON.stringify(lock, null, 2) + "\n");
 
-const tauri = JSON.parse(ler("src-tauri/tauri.conf.json"));
-tauri.version = nova;
-gravar("src-tauri/tauri.conf.json", JSON.stringify(tauri, null, 2) + "\n");
+const tauriTexto = ler("src-tauri/tauri.conf.json");
+const tauriAtualizado = tauriTexto.replace(/("version"\s*:\s*")[^"]+(")/, `$1${nova}$2`);
+if (tauriAtualizado === tauriTexto) falhar("Não achei a versão em src-tauri/tauri.conf.json.");
+gravar("src-tauri/tauri.conf.json", tauriAtualizado);
 
 for (const arquivo of cargoToml) {
   const texto = ler(arquivo);
@@ -69,6 +71,33 @@ for (const nome of ["terra", "terra-agente", "terra-api", "terra-base", "terra-c
   if (cargoLock === antes) falhar(`Não achei ${nome} no Cargo.lock.`);
 }
 gravar("Cargo.lock", cargoLock);
+
+function arquivosDeFonte(dir, acc = []) {
+  for (const item of readdirSync(new URL(dir, raiz), { withFileTypes: true })) {
+    const caminho = join(dir, item.name).replaceAll("\\", "/");
+    if (item.isDirectory()) {
+      if (item.name === "target" || item.name === "node_modules") continue;
+      arquivosDeFonte(`${caminho}/`, acc);
+      continue;
+    }
+    if (/\.(rs|ts|tsx|js|mjs)$/.test(item.name)) acc.push(caminho);
+  }
+  return acc;
+}
+
+const testeVersao = "crates/kaizen/src/lib.rs";
+const testeTexto = ler(testeVersao);
+const testeAtualizado = testeTexto.replaceAll(`assert_eq!(VERSION, "${atual}")`, `assert_eq!(VERSION, "${nova}")`);
+if (testeAtualizado !== testeTexto) gravar(testeVersao, testeAtualizado);
+
+const sobras = [];
+for (const arquivo of [...arquivosDeFonte("crates/"), ...arquivosDeFonte("src/"), ...arquivosDeFonte("src-tauri/"), ...arquivosDeFonte("scripts/")]) {
+  const texto = ler(arquivo);
+  if (texto.includes(`"${atual}"`) || texto.includes(`'${atual}'`)) sobras.push(arquivo);
+}
+if (sobras.length) {
+  falhar(`A versão ${atual} continua fixa em:\n` + sobras.map((a) => `  ${a}`).join("\n"));
+}
 
 const data = new Intl.DateTimeFormat("en-CA", {
   timeZone: "America/Sao_Paulo",

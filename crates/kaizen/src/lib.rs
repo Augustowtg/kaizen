@@ -423,7 +423,6 @@ mod tests {
         let code = run(&args(&["version"]), Cursor::new(Vec::<u8>::new()), &mut out);
         assert_eq!(code, 0);
         assert_eq!(String::from_utf8(out).unwrap().trim(), VERSION);
-        assert_eq!(VERSION, "0.1.0");
     }
 
     #[test]
